@@ -10,6 +10,7 @@ import type {
   User,
   WeeklyHours,
 } from "@barberbot/shared";
+import type { AgentState } from "./agent";
 
 export interface MockUser extends User {
   password: string;
@@ -31,4 +32,6 @@ export interface MockDb {
   messages: Message[];
   /** Customer id the Simulator chats as. */
   simulatorCustomerId: string;
+  /** Scripted agent memory per conversation (Simulator only). */
+  agentStates?: Record<string, AgentState>;
 }

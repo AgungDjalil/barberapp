@@ -28,6 +28,41 @@ export function replyWindowOpen(conversation: Conversation, now: Date): boolean 
   return now.getTime() - Date.parse(conversation.lastCustomerMessageAt) < REPLY_WINDOW_HOURS * 3_600_000;
 }
 
+const CUSTOMER_REPLIES = {
+  en: ["Great, thank you!", "Okay, got it. Thanks!", "Perfect, see you then."],
+  id: ["Oke kak, terima kasih!", "Siap, makasih ya kak.", "Baik kak, sampai ketemu."],
+};
+
+/**
+ * Demo realism: a seeded customer answers a staff reply a few seconds later,
+ * so the live thread visibly updates. The Simulator's customer is the user.
+ */
+function scheduleCustomerReply(conversationId: string): void {
+  setTimeout(() => {
+    const db = getDb();
+    const conversation = db.conversations.find((c) => c.id === conversationId);
+    if (!conversation || conversation.status !== "human" || conversation.customerId === db.simulatorCustomerId) return;
+    const history = db.messages.filter((m) => m.conversationId === conversationId && m.sender === "customer");
+    const indonesian = history.some((m) => /\b(kak|mau|bisa|ya|saya|terima|makasih|tolong)\b/i.test(m.text));
+    const options = indonesian ? CUSTOMER_REPLIES.id : CUSTOMER_REPLIES.en;
+    const message: Message = {
+      id: newId("msg"),
+      conversationId,
+      sender: "customer",
+      text: options[history.length % options.length] ?? options[0] ?? "",
+      sentAt: new Date().toISOString(),
+    };
+    mutate((state) => {
+      state.messages.push(message);
+      Object.assign(conversation, {
+        lastCustomerMessageAt: message.sentAt,
+        lastMessagePreview: message.text,
+        updatedAt: message.sentAt,
+      });
+    });
+  }, 4000 + Math.floor(Math.random() * 2000));
+}
+
 export const conversationHandlers = [
   http.get(`${API}/conversations`, async ({ request }) => {
     await latency();
@@ -128,6 +163,7 @@ export const conversationHandlers = [
       db.messages.push(message);
       Object.assign(conversation, { lastMessagePreview: message.text, updatedAt: message.sentAt });
     });
+    scheduleCustomerReply(conversation.id);
     return json(message, 201);
   }),
 
