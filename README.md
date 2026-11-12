@@ -16,7 +16,7 @@ _Coming soon._
 
 - **Home:** bookings today and this week, the handoff rate, and the chats waiting for a human.
 - **Conversations:** filter by status, search, and read a WhatsApp-style thread with bot, customer and staff messages styled differently. Staff can take over, reply and return the chat to the bot. Replying is turned off, with an explanation, when the customer's last message is more than 24 hours old (WhatsApp's rule).
-- **Bookings:** filter by date, barber and status. Create, edit and change status. The form shows free and busy times and explains conflicts.
+- **Bookings:** a calendar with a day view (one column per barber) and a week view, plus the list. Click an empty slot to add a booking, click a booking for details and status changes, or drag it to another time or barber. Filter by barber and status. The form shows free and busy times and explains conflicts.
 - **Services, Barbers, FAQ, Opening hours:** full create, edit and delete with validation.
 - **Simulator:** a phone-style chat where you play the customer. A scripted bot answers in English or Indonesian, checks real availability, books after you confirm, and hands off on "human" or "admin".
 - **Roles:** admin can do everything. Staff can do everything except manage barbers, services and opening hours, which they see read-only.
@@ -47,7 +47,7 @@ Other scripts, run from the repository root:
 |---|---|
 | `npm run lint` | ESLint (typescript-eslint strict) |
 | `npm run typecheck` | `tsc` for both packages |
-| `npm test` | Vitest: booking rules, formatting, mock API, agent script, booking form, reply box |
+| `npm test` | Vitest: booking rules, formatting, mock API, agent script, calendar layout, booking calendar, booking form, reply box |
 | `npm run build` | Production build into `apps/web/dist`, mocks enabled |
 | `npm run preview` | Serves the production build at http://localhost:4173 |
 

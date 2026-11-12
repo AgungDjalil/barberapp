@@ -26,7 +26,16 @@ type BookingFormValues = z.infer<typeof bookingFormSchema>;
 
 const SLOT_ERRORS = new Set(["CONFLICT", "OUTSIDE_HOURS", "IN_PAST"]);
 
-export function BookingFormDialog({ booking, onClose }: { booking: Booking | null; onClose: () => void }) {
+export function BookingFormDialog({
+  booking,
+  initial,
+  onClose,
+}: {
+  booking: Booking | null;
+  /** Prefill for a new booking, e.g. from a calendar slot. */
+  initial?: { date: string; time: string; barberId?: string } | undefined;
+  onClose: () => void;
+}) {
   const services = servicesApi.useList();
   const barbers = barbersApi.useList();
   const customers = useCustomers();
@@ -43,7 +52,13 @@ export function BookingFormDialog({ booking, onClose }: { booking: Booking | nul
           date: toShopParts(booking.startAt).date,
           time: minutesToHHmm(toShopParts(booking.startAt).minutes),
         }
-      : { customerId: "", serviceId: "", barberId: "", date: shopToday(), time: "" },
+      : {
+          customerId: "",
+          serviceId: "",
+          barberId: initial?.barberId ?? "",
+          date: initial?.date ?? shopToday(),
+          time: initial?.time ?? "",
+        },
   });
   const { errors } = form.formState;
   const [serviceId, barberId, date] = useWatch({ control: form.control, name: ["serviceId", "barberId", "date"] });
