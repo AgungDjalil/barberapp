@@ -1,0 +1,127 @@
+import { LogOut, Menu } from "lucide-react";
+import { useState } from "react";
+import { NavLink, Outlet, useNavigate } from "react-router";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useAuth, useCurrentUser } from "@/features/auth/use-auth";
+import { cn } from "@/lib/utils";
+import { BrandMark } from "./brand-mark";
+import { NAV_SECTIONS } from "./nav-items";
+
+function Nav({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-6">
+      {NAV_SECTIONS.map((section) => (
+        <div key={section.label} className="flex flex-col gap-1">
+          <p className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">{section.label}</p>
+          <ul className="flex flex-col gap-0.5">
+            {section.items.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.end ?? false}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-primary-soft text-accent-foreground"
+                        : "text-foreground/80 hover:bg-muted hover:text-foreground",
+                    )
+                  }
+                >
+                  <item.icon className="size-4 shrink-0" aria-hidden />
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function UserBlock() {
+  const user = useCurrentUser();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <div className="flex items-center justify-between gap-2 border-t pt-4">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">{user.name}</p>
+        <Badge variant="secondary" className="mt-1 capitalize">
+          {user.role}
+        </Badge>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Sign out"
+        title="Sign out"
+        onClick={() => {
+          void logout().then(() => navigate("/login", { replace: true }));
+        }}
+      >
+        <LogOut />
+      </Button>
+    </div>
+  );
+}
+
+export function AppShell() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[15rem_1fr]">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-surface px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+      >
+        Skip to content
+      </a>
+
+      {/* Laptop: fixed sidebar */}
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-surface p-4 lg:flex">
+        <BrandMark />
+        <div className="flex-1 overflow-y-auto">
+          <Nav />
+        </div>
+        <UserBlock />
+      </aside>
+
+      {/* Phone and tablet: top bar with a slide-out menu */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-surface px-4 lg:hidden">
+        <BrandMark />
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Open menu">
+              <Menu />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="flex w-72 flex-col gap-6 p-4">
+            <SheetHeader className="p-0">
+              <SheetTitle asChild>
+                <div>
+                  <BrandMark />
+                </div>
+              </SheetTitle>
+              <SheetDescription className="sr-only">Main navigation</SheetDescription>
+            </SheetHeader>
+            <div className="flex-1 overflow-y-auto">
+              <Nav onNavigate={() => setMenuOpen(false)} />
+            </div>
+            <UserBlock />
+          </SheetContent>
+        </Sheet>
+      </header>
+
+      <main id="main" tabIndex={-1} className="min-w-0 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto w-full max-w-6xl">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}

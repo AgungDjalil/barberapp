@@ -1,0 +1,129 @@
+/**
+ * Smoke test of the mock API through MSW's request pipeline, without a browser.
+ */
+import type { Barber, Booking, LoginResponse, StatsOverview } from "@barberbot/shared";
+import { getResponse } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { shopDateTimeToIso, shopToday, addDays, weekdayOf } from "@/lib/time";
+import { createSeed } from "../seed";
+import { setDb } from "../store";
+import { handlers } from "./index";
+
+const ORIGIN = window.location.origin;
+
+async function call(method: string, path: string, body?: unknown, token?: string) {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const request = new Request(`${ORIGIN}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? null : JSON.stringify(body),
+  });
+  const response = await getResponse(handlers, request);
+  if (!response) throw new Error(`No handler for ${method} ${path}`);
+  const text = await response.text();
+  return { status: response.status, body: text ? (JSON.parse(text) as unknown) : null };
+}
+
+async function login(email: string, password: string): Promise<string> {
+  const res = await call("POST", "/api/auth/login", { email, password });
+  return (res.body as LoginResponse).token;
+}
+
+describe("mock API", () => {
+  beforeEach(() => {
+    setDb(createSeed(new Date()));
+  });
+
+  it("rejects requests without a token", async () => {
+    const res = await call("GET", "/api/services");
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects a wrong password", async () => {
+    const res = await call("POST", "/api/auth/login", { email: "admin@barberbot.demo", password: "nope" });
+    expect(res.status).toBe(401);
+  });
+
+  it("seeds the expected amounts of data", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const services = await call("GET", "/api/services", undefined, token);
+    const barbers = await call("GET", "/api/barbers", undefined, token);
+    const faq = await call("GET", "/api/faq", undefined, token);
+    const conversations = await call("GET", "/api/conversations", undefined, token);
+    const waiting = await call("GET", "/api/conversations?status=human", undefined, token);
+    expect(services.body).toHaveLength(5);
+    expect(barbers.body).toHaveLength(3);
+    expect(faq.body).toHaveLength(8);
+    expect(conversations.body).toHaveLength(10);
+    expect(waiting.body).toHaveLength(2);
+    const bookings = (await call("GET", "/api/bookings", undefined, token)).body as Booking[];
+    expect(bookings.length).toBeGreaterThanOrEqual(26);
+    expect(bookings.length).toBeLessThanOrEqual(34);
+    const customers = await call("GET", "/api/customers", undefined, token);
+    expect(customers.body).toHaveLength(13); // 12 seeded + the Simulator's customer
+    const stats = (await call("GET", "/api/stats/overview", undefined, token)).body as StatsOverview;
+    expect(stats.waitingForHuman).toHaveLength(2);
+  });
+
+  it("forbids staff from managing services, but allows FAQ edits", async () => {
+    const token = await login("staff@barberbot.demo", "staff123");
+    const service = await call(
+      "POST",
+      "/api/services",
+      { name: "Colour", durationMinutes: 90, priceIdr: 250_000, active: true },
+      token,
+    );
+    expect(service.status).toBe(403);
+    const faq = await call(
+      "POST",
+      "/api/faq",
+      { question: "Do you have wifi?", answer: "Yes, ask at the counter.", keywords: ["wifi"] },
+      token,
+    );
+    expect(faq.status).toBe(201);
+  });
+
+  it("returns field errors for invalid input", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const res = await call("POST", "/api/services", { name: "", durationMinutes: 7, priceIdr: -1, active: true }, token);
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: "VALIDATION", fieldErrors: { name: expect.any(String), priceIdr: expect.any(String) } });
+  });
+
+  it("refuses a double booking with 409", async () => {
+    const token = await login("staff@barberbot.demo", "staff123");
+    const barbers = (await call("GET", "/api/barbers", undefined, token)).body as Barber[];
+    // Find a day next week when the first barber works.
+    const barber = barbers[0] as Barber;
+    let date = addDays(shopToday(), 7);
+    while (!barber.hours[weekdayOf(date)]?.open) date = addDays(date, 1);
+    const day = barber.hours[weekdayOf(date)];
+    const startAt = shopDateTimeToIso(date, day?.start ?? "10:00");
+
+    // Clear that barber's day first so the test does not depend on random seed bookings.
+    const existing = (await call("GET", `/api/bookings?from=${date}&to=${date}&barberId=${barber.id}`, undefined, token))
+      .body as Booking[];
+    for (const b of existing) {
+      if (b.status === "pending" || b.status === "confirmed") {
+        await call("POST", `/api/bookings/${b.id}/status`, { status: "cancelled" }, token);
+      }
+    }
+
+    const input = { customerId: "cus_01", serviceId: "svc_haircut", barberId: barber.id, startAt };
+    const first = await call("POST", "/api/bookings", input, token);
+    expect(first.status).toBe(201);
+    const second = await call("POST", "/api/bookings", { ...input, customerId: "cus_02" }, token);
+    expect(second.status).toBe(409);
+    expect(second.body).toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("blocks staff replies when the customer wrote more than 24 hours ago", async () => {
+    const token = await login("staff@barberbot.demo", "staff123");
+    // cnv_05 is the seeded conversation whose last customer message is 30 hours old.
+    await call("POST", "/api/conversations/cnv_05/takeover", undefined, token);
+    const res = await call("POST", "/api/conversations/cnv_05/messages", { text: "Halo Kak!" }, token);
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({ code: "WINDOW_EXPIRED" });
+  });
+});
