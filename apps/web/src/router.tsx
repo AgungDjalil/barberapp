@@ -1,17 +1,11 @@
 import { createBrowserRouter } from "react-router";
-import { ComingSoon } from "@/components/coming-soon";
 import { AppShell } from "@/components/layout/app-shell";
 import { NotFound } from "@/components/not-found";
+import { RouteError } from "@/components/route-error";
 import { LoginPage } from "@/features/auth/login-page";
-import { BookingsPage } from "@/features/bookings/bookings-page";
-import { ConversationsPage } from "@/features/conversations/conversations-page";
-import { SimulatorPage } from "@/features/simulator/simulator-page";
-import { BarbersPage } from "@/features/catalog/barbers-page";
-import { FaqPage } from "@/features/catalog/faq-page";
-import { OpeningHoursPage } from "@/features/catalog/opening-hours-page";
-import { ServicesPage } from "@/features/catalog/services-page";
 import { RequireAuth } from "@/features/auth/require-auth";
 
+// Pages load on demand so the first screen stays small.
 export const router = createBrowserRouter(
   [
     { path: "/login", element: <LoginPage /> },
@@ -22,16 +16,26 @@ export const router = createBrowserRouter(
           <AppShell />
         </RequireAuth>
       ),
+      errorElement: <RouteError />,
       children: [
-        { index: true, element: <ComingSoon title="Home" phase={5} /> },
-        { path: "conversations", element: <ConversationsPage /> },
-        { path: "conversations/:id", element: <ConversationsPage /> },
-        { path: "bookings", element: <BookingsPage /> },
-        { path: "services", element: <ServicesPage /> },
-        { path: "barbers", element: <BarbersPage /> },
-        { path: "faq", element: <FaqPage /> },
-        { path: "opening-hours", element: <OpeningHoursPage /> },
-        { path: "simulator", element: <SimulatorPage /> },
+        { index: true, lazy: () => import("@/features/home/home-page").then((m) => ({ Component: m.HomePage })) },
+        {
+          path: "conversations",
+          lazy: () => import("@/features/conversations/conversations-page").then((m) => ({ Component: m.ConversationsPage })),
+        },
+        {
+          path: "conversations/:id",
+          lazy: () => import("@/features/conversations/conversations-page").then((m) => ({ Component: m.ConversationsPage })),
+        },
+        { path: "bookings", lazy: () => import("@/features/bookings/bookings-page").then((m) => ({ Component: m.BookingsPage })) },
+        { path: "services", lazy: () => import("@/features/catalog/services-page").then((m) => ({ Component: m.ServicesPage })) },
+        { path: "barbers", lazy: () => import("@/features/catalog/barbers-page").then((m) => ({ Component: m.BarbersPage })) },
+        { path: "faq", lazy: () => import("@/features/catalog/faq-page").then((m) => ({ Component: m.FaqPage })) },
+        {
+          path: "opening-hours",
+          lazy: () => import("@/features/catalog/opening-hours-page").then((m) => ({ Component: m.OpeningHoursPage })),
+        },
+        { path: "simulator", lazy: () => import("@/features/simulator/simulator-page").then((m) => ({ Component: m.SimulatorPage })) },
         { path: "*", element: <NotFound /> },
       ],
     },

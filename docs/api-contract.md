@@ -75,8 +75,8 @@ Every error response has this body:
 | GET | `/conversations/:id/messages` | | `Message[]` | any | Oldest first |
 | POST | `/conversations/:id/messages` | `StaffReplyInput` | `Message` (201) | any | Status must be `human` (409 otherwise). 422 `WINDOW_EXPIRED` if the customer's last message is more than 24 hours old. |
 | GET | `/conversations/:id/events` | `?access_token` | SSE stream | any | Events `message` (a `Message`) and `status` (`{ status }`). In mock mode, timers stand in for this stream. |
-| GET | `/simulator/session` | | `SimulatorSession` | any | The demo customer's conversation. Mock and demo only. |
-| POST | `/simulator/messages` | `SimulatorMessageInput` | `SimulatorSendResponse` | any | Sends a message as the customer and returns the bot's replies. Mock and demo only. |
+| GET | `/simulator/session` | | `SimulatorSession` | any | The demo customer's conversation, created on first use. Mock and demo only. |
+| POST | `/simulator/messages` | `SimulatorMessageInput` | `SimulatorSendResponse` (201) | any | Sends a message as the customer and returns the bot's replies. No replies while the chat is with a human. A closed chat reopens with the bot. Bookings the bot makes start as `pending`. Mock and demo only. |
 | GET | `/stats/overview` | | `StatsOverview` | any | |
 
 ## Booking rules

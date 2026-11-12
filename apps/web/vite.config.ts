@@ -11,6 +11,11 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  build: {
+    // The entry chunk is React, React Router, TanStack Query, Radix and Zod
+    // (~170 kB gzip). Pages and the mock worker load as separate chunks.
+    chunkSizeWarningLimit: 600,
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
