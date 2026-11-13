@@ -17,6 +17,7 @@ import {
 import { formatDuration, formatIdr, formatTime } from "@/lib/format";
 import { summarizeHours } from "@/lib/hours";
 import { addDays, shopToday, toShopParts, weekdayOf } from "@/lib/time";
+import { geocode } from "./geocode";
 import type { MockDb } from "./db";
 import { createBooking } from "./ops";
 import { availableSlots } from "./rules";
@@ -26,6 +27,8 @@ type Lang = "en" | "id";
 export interface AgentState {
   lang: Lang;
   step: "idle" | "service" | "time" | "confirm";
+  /** Set when the customer wants the barber to come to them. */
+  home?: { address?: string } | undefined;
   serviceId?: ID | undefined;
   barberId?: ID | undefined;
   date?: ISODate | undefined;
@@ -71,6 +74,10 @@ const BOOK = [
 const SERVICES_WORDS = ["price", "prices", "harga", "service", "services", "layanan", "menu", "list", "daftar", "pricelist", "biaya", "tarif"];
 const HOURS_WORDS = ["open", "opening", "hours", "close", "closing", "buka", "tutup", "jam buka", "jam operasional"];
 const GREETING = ["hi", "hello", "hey", "halo", "hai", "pagi", "siang", "sore", "malam", "assalamualaikum", "permisi"];
+const HOME_WORDS = [
+  "home service", "home visit", "come to my", "at my place", "my house", "to my home", "home",
+  "ke rumah", "kerumah", "di rumah", "ke tempat saya", "ke tempatku", "panggil ke",
+];
 
 const SERVICE_SYNONYMS: [string, string[]][] = [
   ["wash", ["wash", "cuci", "keramas"]],
@@ -270,13 +277,25 @@ export function runAgent(db: MockDb, conversation: Conversation, text: string, n
     };
   }
 
+  // 1b. Collecting the home-service address. The message here IS the address;
+  // store it and fall through to the normal booking flow.
+  if (state.home && state.home.address === undefined) {
+    state.home.address = text.trim();
+    if (state.serviceId) return reply(offerSlots(db, state, now));
+    state.step = "service";
+    return reply(t(lang, "Which service would you like?", "Mau layanan yang mana?"), servicesList(db, lang));
+  }
+
   // 2. Waiting for a yes or no.
   if (state.step === "confirm" && state.slot && state.serviceId) {
     if (has(text, YES)) {
+      const visit = state.home?.address
+        ? { address: state.home.address, location: geocode(state.home.address) }
+        : undefined;
       const result = createBooking(
         db,
         { customerId: conversation.customerId, serviceId: state.serviceId, barberId: state.slot.barberId, startAt: state.slot.startAt },
-        { status: "pending", now },
+        { status: "pending", now, visit },
       );
       if (!result.ok) {
         state.step = "idle";
@@ -287,11 +306,17 @@ export function runAgent(db: MockDb, conversation: Conversation, text: string, n
       db.agentStates[conversation.id] = { lang, step: "idle" };
       return {
         replies: [
-          t(
-            lang,
-            `Booked! ${longDate(booking.startAt, lang)} at ${formatTime(booking.startAt)} with ${barberName(db, booking.barberId)}. Our team will confirm it shortly. See you then!`,
-            `Booking dibuat! ${longDate(booking.startAt, lang)} jam ${formatTime(booking.startAt)} dengan ${barberName(db, booking.barberId)}. Tim kami akan segera mengonfirmasi. Sampai jumpa!`,
-          ),
+          visit
+            ? t(
+                lang,
+                `Booked! ${longDate(booking.startAt, lang)} at ${formatTime(booking.startAt)}. ${barberName(db, booking.barberId)} will come to ${booking.address}. Our team will confirm shortly.`,
+                `Booking dibuat! ${longDate(booking.startAt, lang)} jam ${formatTime(booking.startAt)}. ${barberName(db, booking.barberId)} akan datang ke ${booking.address}. Tim kami akan segera mengonfirmasi.`,
+              )
+            : t(
+                lang,
+                `Booked! ${longDate(booking.startAt, lang)} at ${formatTime(booking.startAt)} with ${barberName(db, booking.barberId)}. Our team will confirm it shortly. See you then!`,
+                `Booking dibuat! ${longDate(booking.startAt, lang)} jam ${formatTime(booking.startAt)} dengan ${barberName(db, booking.barberId)}. Tim kami akan segera mengonfirmasi. Sampai jumpa!`,
+              ),
         ],
         booking,
         handoff: false,
@@ -322,6 +347,10 @@ export function runAgent(db: MockDb, conversation: Conversation, text: string, n
 
   const wantsBooking = state.step !== "idle" || has(text, BOOK) || Boolean(service);
   if (wantsBooking && !has(text, SERVICES_WORDS)) {
+    if (has(text, HOME_WORDS) && !state.home) {
+      state.home = {};
+      return reply(t(lang, "Sure, we can come to you. What's the address?", "Bisa Kak, kami bisa datang ke tempat Kakak. Alamatnya di mana?"));
+    }
     if (!state.serviceId) {
       state.step = "service";
       return reply(t(lang, "Which service would you like?", "Mau layanan yang mana?"), servicesList(db, lang));

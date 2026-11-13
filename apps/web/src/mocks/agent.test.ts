@@ -2,6 +2,7 @@ import type { Conversation } from "@barberbot/shared";
 import { describe, expect, it } from "vitest";
 import { shopDateTimeToIso } from "@/lib/time";
 import { parseDate, parseTime, runAgent } from "./agent";
+import { geocode } from "./geocode";
 import { createSeed } from "./seed";
 import { setDb } from "./store";
 
@@ -93,5 +94,43 @@ describe("runAgent", () => {
     const { db, conversation } = setup();
     expect(runAgent(db, conversation, "I want to talk to a human", NOW).handoff).toBe(true);
     expect(runAgent(db, conversation, "admin tolong", NOW).handoff).toBe(true);
+  });
+});
+
+describe("runAgent: home service", () => {
+  it("asks for the address when the customer wants a home service", () => {
+    const { db, conversation } = setup();
+    const result = runAgent(db, conversation, "Mau potong rambut, tapi ke rumah ya", NOW);
+    expect(result.replies[0]).toMatch(/alamat|address/i);
+    expect(result.booking).toBeNull();
+    expect(db.bookings).toHaveLength(0);
+  });
+
+  it("collects the address, then offers slots", () => {
+    const { db, conversation } = setup();
+    runAgent(db, conversation, "Book a haircut at my place", NOW);
+    const next = runAgent(db, conversation, "Jl. Melati XII No. 8, Bangka", NOW);
+    expect(next.replies.join(" ")).toMatch(/Free times|Jam kosong/);
+  });
+
+  it("books a home visit with address and geocoded location on yes", () => {
+    const { db, conversation } = setup();
+    runAgent(db, conversation, "I want a haircut at home tomorrow at 2pm", NOW);
+    runAgent(db, conversation, "Jl. Kenanga Raya No. 21", NOW);
+    const offer = runAgent(db, conversation, "14:00", NOW);
+    expect(offer.replies.join(" ")).toMatch(/confirm|Konfirmasi/);
+    const done = runAgent(db, conversation, "yes", NOW);
+    expect(done.booking?.visitType).toBe("home");
+    expect(done.booking?.address).toBe("Jl. Kenanga Raya No. 21");
+    expect(done.booking?.location).toEqual(geocode("Jl. Kenanga Raya No. 21"));
+    expect(done.replies[0]).toMatch(/come to|akan datang ke/);
+    expect(db.bookings).toHaveLength(1);
+  });
+
+  it("still hands off when the user types human during the address step", () => {
+    const { db, conversation } = setup();
+    runAgent(db, conversation, "haircut at my place please", NOW);
+    const result = runAgent(db, conversation, "human", NOW);
+    expect(result.handoff).toBe(true);
   });
 });
