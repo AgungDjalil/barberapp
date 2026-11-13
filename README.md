@@ -19,7 +19,8 @@ _Coming soon._
 - **Bookings:** a calendar with a day view (one column per barber) and a week view, plus the list. Click an empty slot to add a booking, click a booking for details and status changes, or drag it to another time or barber. Filter by barber and status. The form shows free and busy times and explains conflicts.
 - **Customers:** search everyone who ever messaged the shop, open one to see their booking history.
 - **Services, Barbers, FAQ, Opening hours:** full create, edit and delete with validation.
-- **Simulator:** a phone-style chat where you play the customer. A scripted bot answers in English or Indonesian, checks real availability, books after you confirm, and hands off on "human" or "admin".
+- **Routes:** the day's home visits on a map, in visiting order, with the route between them (falls back to straight lines offline).
+- **Simulator:** a phone-style chat where you play the customer. A scripted bot answers in English or Indonesian, checks real availability, books after you confirm, and hands off on "human" or "admin". It also books home visits — it asks for the address and the visit shows up on the Routes page.
 - **Roles:** admin can do everything. Staff can do everything except manage barbers, services and opening hours, which they see read-only.
 
 Every list has loading, empty and error states. Destructive actions ask first, and results show as toasts. Prices are in IDR and all times are in Asia/Jakarta (WIB), whatever the viewer's timezone.

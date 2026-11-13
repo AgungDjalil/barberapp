@@ -22,7 +22,8 @@ const EXAMPLES = [
   "Jam buka hari Minggu?",
   "Mau potong rambut besok sore",
   "Book a beard trim on Saturday with Dimas",
-  "Is there parking?",
+  "I'd like a home visit on Friday",
+  "Mau potong di rumah besok sore",
   "I want to talk to a human",
 ];
 
@@ -170,6 +171,7 @@ export function SimulatorPage() {
             <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
               <li>The bot checks free times against real bookings, opening hours and barber hours.</li>
               <li>After you reply “yes”, it creates a pending booking you can see in Bookings.</li>
+              <li>Ask for a home service and the bot takes the address; the visit appears on the Routes page.</li>
               <li>
                 Typing “human” or “admin” hands the chat to staff. Reply from Conversations and the answer shows up
                 here. Use “Return to bot” there to give the chat back to the bot.
