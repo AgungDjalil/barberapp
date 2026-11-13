@@ -3,15 +3,17 @@ import {
   BOOKING_STATUSES,
   bookingInputSchema,
   bookingStatusInputSchema,
+  customerInputSchema,
   type AvailabilityResponse,
   type BookingStatus,
+  type Customer,
 } from "@barberbot/shared";
 import { http } from "msw/http";
 import { toShopParts } from "@/lib/time";
 import { API, authenticate, fail, json, latency, param, readBody, slotFail } from "../http";
 import { createBooking, updateBooking, type OpError } from "../ops";
 import { availableSlots, canTransition } from "../rules";
-import { getDb, mutate } from "../store";
+import { getDb, mutate, newId } from "../store";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -51,6 +53,22 @@ export const bookingHandlers = [
     return customer ? json(customer) : fail("NOT_FOUND", "This customer no longer exists.");
   }),
 
+  http.post(`${API}/customers`, async ({ request }) => {
+    await latency();
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const body = await readBody(request, customerInputSchema);
+    if (!body.ok) return body.response;
+    const customer: Customer = {
+      id: newId("cus"),
+      name: body.data.name,
+      phone: body.data.phone ?? "",
+      createdAt: new Date().toISOString(),
+    };
+    mutate((db) => db.customers.push(customer));
+    return json(customer, 201);
+  }),
+
   http.get(`${API}/bookings`, async ({ request }) => {
     await latency();
     const auth = authenticate(request);
@@ -60,6 +78,7 @@ export const bookingHandlers = [
     const to = q.get("to");
     const barberId = q.get("barberId");
     const status = q.get("status");
+    const customerId = q.get("customerId");
     if ((from && !DATE.test(from)) || (to && !DATE.test(to))) {
       return fail("VALIDATION", "Dates must look like 2026-11-12.");
     }
@@ -71,7 +90,8 @@ export const bookingHandlers = [
           (!from || date >= from) &&
           (!to || date <= to) &&
           (!barberId || b.barberId === barberId) &&
-          (!status || b.status === status)
+          (!status || b.status === status) &&
+          (!customerId || b.customerId === customerId)
         );
       })
       .sort((a, b) => a.startAt.localeCompare(b.startAt));

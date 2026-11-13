@@ -56,6 +56,8 @@ export interface BookingQuery {
   to?: ISODate;
   barberId?: ID;
   status?: BookingStatus;
+  /** Only bookings for this customer. */
+  customerId?: ID;
 }
 
 // ---- availability ----

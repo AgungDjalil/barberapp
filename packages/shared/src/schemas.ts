@@ -77,6 +77,11 @@ export const faqInputSchema = z.object({
     .max(15, "At most 15 keywords"),
 });
 
+export const customerInputSchema = z.object({
+  name: z.string().trim().min(2, "At least 2 characters").max(60, "At most 60 characters"),
+  phone: z.string().trim().regex(/^\+\d{8,15}$/, "Use E.164 form, e.g. +6281234567890").optional(),
+});
+
 export const openingHoursInputSchema = weeklyHoursSchema;
 
 export const bookingInputSchema = z.object({
@@ -104,6 +109,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export type ServiceInput = z.infer<typeof serviceInputSchema>;
 export type BarberInput = z.infer<typeof barberInputSchema>;
 export type FaqInput = z.infer<typeof faqInputSchema>;
+export type CustomerInput = z.infer<typeof customerInputSchema>;
 export type OpeningHoursInput = z.infer<typeof openingHoursInputSchema>;
 export type BookingInput = z.infer<typeof bookingInputSchema>;
 export type BookingStatusInput = z.infer<typeof bookingStatusInputSchema>;

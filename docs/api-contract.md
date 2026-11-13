@@ -62,8 +62,9 @@ Every error response has this body:
 | GET | `/opening-hours` | | `WeeklyHours` | any | |
 | PUT | `/opening-hours` | `WeeklyHours` | `WeeklyHours` | admin | Replaces all 7 days |
 | GET | `/customers` | `?search` | `Customer[]` | any | Matches on name or phone. Sorted by name. |
-| GET | `/customers/:id` | | `Customer` | any | Customers are created by WhatsApp conversations, not by this API |
-| GET | `/bookings` | `?from&to&barberId&status` | `Booking[]` | any | Sorted by `startAt` |
+| POST | `/customers` | `CustomerInput` | `Customer` (201) | any | For walk-ins created by staff. `phone` optional. |
+| GET | `/customers/:id` | | `Customer` | any | |
+| GET | `/bookings` | `?from&to&barberId&status&customerId` | `Booking[]` | any | Sorted by `startAt` |
 | POST | `/bookings` | `BookingInput` | `Booking` (201) | any | Status starts as `confirmed`. See Booking rules. |
 | PATCH | `/bookings/:id` | `Partial<BookingInput>` | `Booking` | any | Only for `pending` and `confirmed` bookings. Same rules as create. |
 | POST | `/bookings/:id/status` | `{ status }` | `Booking` | any | See Booking rules for allowed changes |

@@ -126,4 +126,37 @@ describe("mock API", () => {
     expect(res.status).toBe(422);
     expect(res.body).toMatchObject({ code: "WINDOW_EXPIRED" });
   });
+
+  it("creates a walk-in customer without a phone", async () => {
+    const token = await login("staff@barberbot.demo", "staff123");
+    const res = await call("POST", "/api/customers", { name: "Budi Santoso" }, token);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ name: "Budi Santoso", phone: "" });
+    expect((res.body as { id: string }).id).toMatch(/^cus_/);
+  });
+
+  it("rejects POST /customers without a token", async () => {
+    const res = await call("POST", "/api/customers", { name: "Budi Santoso" });
+    expect(res.status).toBe(401);
+  });
+
+  it("validates POST /customers", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const res = await call("POST", "/api/customers", { name: "" }, token);
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: "VALIDATION", fieldErrors: { name: expect.any(String) } });
+  });
+
+  it("filters bookings by customerId, returning [] for an unknown id", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const customers = (await call("GET", "/api/customers", undefined, token)).body as { id: string }[];
+    const all = (await call("GET", "/api/bookings", undefined, token)).body as Booking[];
+    const customerId = customers.find((c) => all.some((b) => b.customerId === c.id))?.id ?? "";
+    expect(customerId).not.toBe("");
+    const bookings = (await call("GET", `/api/bookings?customerId=${customerId}`, undefined, token)).body as Booking[];
+    expect(bookings.length).toBeGreaterThan(0);
+    expect(bookings.every((b) => b.customerId === customerId)).toBe(true);
+    const none = await call("GET", "/api/bookings?customerId=cus_none", undefined, token);
+    expect(none.body).toEqual([]);
+  });
 });
