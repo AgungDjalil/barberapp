@@ -67,6 +67,8 @@ function detectLang(text: string, fallback: Lang): Lang {
 const HANDOFF = ["human", "admin", "manusia", "staff", "cs"];
 const YES = ["yes", "ya", "iya", "y", "ok", "oke", "okay", "sure", "confirm", "betul", "benar", "boleh", "jadi", "setuju"];
 const NO = ["no", "tidak", "gak", "nggak", "ga", "enggak", "batal", "cancel", "jangan", "nope"];
+/** "No." is standard street-number shorthand in addresses, so the bare word is not a refusal in the address step. */
+const REFUSALS = NO.filter((w) => w !== "no");
 const BOOK = [
   "book", "booking", "reserve", "appointment", "slot", "slots", "available", "free", "kosong", "jadwal", "potong",
   "cut", "haircut", "pesan", "reservasi", "cukur", "shave", "trim", "beard", "wash", "kids", "anak", "jenggot",
@@ -74,6 +76,7 @@ const BOOK = [
 const SERVICES_WORDS = ["price", "prices", "harga", "service", "services", "layanan", "menu", "list", "daftar", "pricelist", "biaya", "tarif"];
 const HOURS_WORDS = ["open", "opening", "hours", "close", "closing", "buka", "tutup", "jam buka", "jam operasional"];
 const GREETING = ["hi", "hello", "hey", "halo", "hai", "pagi", "siang", "sore", "malam", "assalamualaikum", "permisi"];
+const THANKS = ["thanks", "thank", "makasih", "terima kasih", "thx"];
 const HOME_WORDS = [
   "home service", "home visit", "come to my", "at my place", "my house", "to my home", "home",
   "ke rumah", "kerumah", "di rumah", "ke tempat saya", "ke tempatku", "panggil ke",
@@ -277,18 +280,36 @@ export function runAgent(db: MockDb, conversation: Conversation, text: string, n
     };
   }
 
-  // 1b. Collecting the home-service address. The message here IS the address;
-  // store it and fall through to the normal booking flow.
+  // 1b. Collecting the home-service address. The message here IS the address —
+  // unless it is an info request or a new booking attempt, which are answered
+  // normally and leave the address question open. After storing, fall through
+  // to the booking flow.
   if (state.home && state.home.address === undefined) {
-    state.home.address = text.trim();
-    if (state.serviceId) return reply(offerSlots(db, state, now));
-    state.step = "service";
-    return reply(t(lang, "Which service would you like?", "Mau layanan yang mana?"), servicesList(db, lang));
+    const notAnAddress =
+      has(text, SERVICES_WORDS) ||
+      has(text, HOURS_WORDS) ||
+      has(text, GREETING) ||
+      has(text, THANKS) ||
+      has(text, BOOK) ||
+      has(text, YES) ||
+      has(text, REFUSALS) ||
+      parseTime(text) !== undefined ||
+      parseDate(text, now) !== undefined;
+    if (!notAnAddress) {
+      state.home.address = text.trim();
+      if (state.step === "confirm" && state.slot && state.serviceId) return reply(askConfirm(db, state));
+      if (state.serviceId) return reply(offerSlots(db, state, now));
+      state.step = "service";
+      return reply(t(lang, "Which service would you like?", "Mau layanan yang mana?"), servicesList(db, lang));
+    }
   }
 
   // 2. Waiting for a yes or no.
   if (state.step === "confirm" && state.slot && state.serviceId) {
     if (has(text, YES)) {
+      if (state.home && state.home.address === undefined) {
+        return reply(t(lang, "One more thing — what's the address for the home visit?", "Satu lagi — alamat untuk kunjungan ke rumah?"));
+      }
       const visit = state.home?.address
         ? { address: state.home.address, location: geocode(state.home.address) }
         : undefined;
@@ -379,7 +400,7 @@ export function runAgent(db: MockDb, conversation: Conversation, text: string, n
       ),
     );
   }
-  if (has(text, ["thanks", "thank", "makasih", "terima kasih", "thx"])) {
+  if (has(text, THANKS)) {
     return reply(t(lang, "You're welcome!", "Sama-sama, Kak!"));
   }
   return reply(

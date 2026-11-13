@@ -133,4 +133,21 @@ describe("runAgent: home service", () => {
     const result = runAgent(db, conversation, "human", NOW);
     expect(result.handoff).toBe(true);
   });
+
+  it("does not swallow info or booking messages as the address, and re-asks before booking", () => {
+    const { db, conversation } = setup();
+    runAgent(db, conversation, "Book a haircut at my place tomorrow", NOW); // asks for the address
+    const info = runAgent(db, conversation, "Daftar harga dong", NOW); // not an address
+    expect(info.replies[0]).toContain("Haircut");
+    const confirm = runAgent(db, conversation, "book tomorrow at 2pm", NOW); // booking attempt, not an address
+    expect(confirm.replies.join(" ")).toMatch(/confirm|Konfirmasi/);
+    const askAgain = runAgent(db, conversation, "yes", NOW); // no address yet -> ask, don't book
+    expect(askAgain.replies[0]).toMatch(/alamat|address/i);
+    expect(db.bookings).toHaveLength(0);
+    const reconfirm = runAgent(db, conversation, "Jl. Kenanga Raya No. 21", NOW);
+    expect(reconfirm.replies.join(" ")).toMatch(/confirm|Konfirmasi/);
+    const done = runAgent(db, conversation, "yes", NOW);
+    expect(done.booking?.visitType).toBe("home");
+    expect(done.booking?.address).toBe("Jl. Kenanga Raya No. 21");
+  });
 });
