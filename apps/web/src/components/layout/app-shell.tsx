@@ -8,34 +8,44 @@ import { useAuth, useCurrentUser } from "@/features/auth/use-auth";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { NAV_SECTIONS } from "./nav-items";
+import { useNavBadges } from "./use-nav-badges";
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
+  const badges = useNavBadges();
   return (
     <nav aria-label="Main" className="flex flex-col gap-6">
       {NAV_SECTIONS.map((section) => (
         <div key={section.label} className="flex flex-col gap-1">
           <p className="px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">{section.label}</p>
           <ul className="flex flex-col gap-0.5">
-            {section.items.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.end ?? false}
-                  onClick={onNavigate}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
-                      isActive
-                        ? "bg-primary-soft text-accent-foreground"
-                        : "text-foreground/80 hover:bg-muted hover:text-foreground",
-                    )
-                  }
-                >
-                  <item.icon className="size-4 shrink-0" aria-hidden />
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
+            {section.items.map((item) => {
+              const count = item.badge ? badges[item.badge] : 0;
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end ?? false}
+                    onClick={onNavigate}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary-soft text-accent-foreground"
+                          : "text-foreground/80 hover:bg-muted hover:text-foreground",
+                      )
+                    }
+                  >
+                    <item.icon className="size-4 shrink-0" aria-hidden />
+                    {item.label}
+                    {count > 0 && (
+                      <Badge variant="secondary" className="ml-auto rounded-full px-2 tabular-nums">
+                        {count}
+                      </Badge>
+                    )}
+                  </NavLink>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}

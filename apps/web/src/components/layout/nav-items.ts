@@ -16,6 +16,8 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  /** Which live count to show next to the label. */
+  badge?: "pendingBookings" | "waitingHuman";
 }
 
 export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
@@ -23,8 +25,8 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: "Daily work",
     items: [
       { to: "/", label: "Home", icon: LayoutDashboard, end: true },
-      { to: "/conversations", label: "Conversations", icon: MessagesSquare },
-      { to: "/bookings", label: "Bookings", icon: CalendarDays },
+      { to: "/conversations", label: "Conversations", icon: MessagesSquare, badge: "waitingHuman" },
+      { to: "/bookings", label: "Bookings", icon: CalendarDays, badge: "pendingBookings" },
       { to: "/customers", label: "Customers", icon: UsersRound },
     ],
   },
