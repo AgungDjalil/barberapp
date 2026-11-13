@@ -1,6 +1,6 @@
 import { BOOKING_TRANSITIONS, type Booking, type BookingStatus } from "@barberbot/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { MoreHorizontal, Pencil } from "lucide-react";
+import { House, MoreHorizontal, Pencil } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { BookingStatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -126,7 +126,14 @@ export function BookingList({
                 </TableCell>
                 <TableCell>
                   <div>{r.customer}</div>
-                  <div className="text-xs text-muted-foreground">{r.phone}</div>
+                  {r.booking.visitType === "home" ? (
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <House className="size-3 shrink-0" aria-hidden />
+                      <span className="truncate">{r.booking.address}</span>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-muted-foreground">{r.phone}</div>
+                  )}
                 </TableCell>
                 <TableCell>
                   <div>{r.service}</div>
@@ -170,7 +177,15 @@ export function BookingList({
               </div>
             </div>
             <p className="mt-2 text-sm">
-              {r.customer} <span className="text-muted-foreground">{r.phone}</span>
+              {r.customer}
+              {r.booking.visitType === "home" ? (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <House className="size-3 shrink-0" aria-hidden />
+                  <span className="truncate">{r.booking.address}</span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">{r.phone}</span>
+              )}
             </p>
             <p className="text-sm text-muted-foreground">
               {r.service} with {r.barber} · {r.price}

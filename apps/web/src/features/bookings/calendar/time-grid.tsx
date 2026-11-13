@@ -5,6 +5,7 @@
  * drag a pending or confirmed block to move it (see use-block-drag).
  */
 import type { Booking } from "@barberbot/shared";
+import { House } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { formatTime, formatTimeRange } from "@/lib/format";
 import { BOOKING_STATUS_LABELS } from "@/lib/labels";
@@ -190,11 +191,12 @@ export function TimeGrid({
                       left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`,
                       width: `calc(${100 / p.lanes}% - 4px)`,
                     }}
-                    aria-label={`${formatTimeRange(b.startAt, b.endAt)}, ${customer}, ${service} with ${barber}, ${BOOKING_STATUS_LABELS[b.status]}.${draggable ? " Drag to move, or open for details." : ""}`}
+                    aria-label={`${formatTimeRange(b.startAt, b.endAt)}, ${customer}, ${service} with ${barber}, ${BOOKING_STATUS_LABELS[b.status]}${b.visitType === "home" ? `, home visit at ${b.address}` : ""}.${draggable ? " Drag to move, or open for details." : ""}`}
                     {...blockHandlers(p, () => onBookingClick(b))}
                   >
                     <span className="block truncate">
-                      <span className="font-semibold tabular-nums">{formatTime(b.startAt)}</span> {customer}
+                      <span className="font-semibold tabular-nums">{formatTime(b.startAt)}</span>{" "}
+                      {b.visitType === "home" ? <House className="inline size-3 align-[-1px]" aria-hidden /> : null} {customer}
                     </span>
                     {tall ? (
                       <span className="block truncate text-muted-foreground">{mode === "day" ? service : `${barber} · ${service}`}</span>

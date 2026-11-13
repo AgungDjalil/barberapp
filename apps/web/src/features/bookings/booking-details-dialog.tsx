@@ -1,5 +1,5 @@
 import { BOOKING_TRANSITIONS, type Booking, type BookingStatus } from "@barberbot/shared";
-import { Pencil } from "lucide-react";
+import { House, Pencil } from "lucide-react";
 import { BookingStatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,6 +36,7 @@ export function BookingDetailsDialog({
       service ? `${service.name} · ${formatDuration(service.durationMinutes)} · ${formatIdr(service.priceIdr)}` : "Deleted service",
     ],
     ["Barber", barber?.name ?? "Removed barber"],
+    ...(booking.visitType === "home" ? ([["Address", booking.address ?? "—"]] as [string, string][]) : []),
   ];
 
   return (
@@ -44,6 +45,11 @@ export function BookingDetailsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             Booking <BookingStatusBadge status={booking.status} />
+            {booking.visitType === "home" ? (
+              <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                <House className="size-3" aria-hidden /> Home visit
+              </span>
+            ) : null}
           </DialogTitle>
           <DialogDescription>Times are in Asia/Jakarta (WIB).</DialogDescription>
         </DialogHeader>

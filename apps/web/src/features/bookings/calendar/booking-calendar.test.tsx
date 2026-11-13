@@ -114,6 +114,23 @@ describe("BookingCalendar (day view)", () => {
     fireEvent.click(dimas, { clientY: 30 * PX_PER_MINUTE }); // 10:30, Dimas starts at 12:00
     expect(onNew).not.toHaveBeenCalled();
   });
+
+  it("marks home visits with the address and leaves shop visits unmarked", async () => {
+    const home: Booking = {
+      ...booking,
+      id: "bkg_2",
+      startAt: shopDateTimeToIso(DATE, "13:00"),
+      endAt: shopDateTimeToIso(DATE, "13:45"),
+      visitType: "home",
+      address: "Jl. Melati XII No. 8",
+      location: { lat: -6.27, lng: 106.82 },
+    };
+    vi.spyOn(api.bookings, "list").mockResolvedValue([booking, home]);
+    render(<Harness onNew={vi.fn()} onSelect={vi.fn()} />, { wrapper });
+    expect(await screen.findByRole("button", { name: /13:00–13:45, Andi Wijaya.*home visit at Jl\. Melati XII No\. 8/ })).toBeInTheDocument();
+    const shopBlock = screen.getByRole("button", { name: /11:00–11:45, Andi Wijaya/ });
+    expect(shopBlock.getAttribute("aria-label")).not.toMatch(/home visit/);
+  });
 });
 
 describe("useMoveBooking", () => {
