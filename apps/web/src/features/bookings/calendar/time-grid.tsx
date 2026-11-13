@@ -2,10 +2,10 @@
  * The calendar grid shared by day and week views: a time gutter on the left,
  * one column per barber (day) or per date (week), bookings as blocks.
  * Click an empty bookable slot to add a booking; click a block for details;
- * drag a pending or confirmed block to move it.
+ * drag a pending or confirmed block to move it (see use-block-drag).
  */
 import type { Booking } from "@barberbot/shared";
-import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { formatTime, formatTimeRange } from "@/lib/format";
 import { BOOKING_STATUS_LABELS } from "@/lib/labels";
 import { minutesToHHmm } from "@/lib/time";
@@ -19,8 +19,8 @@ import {
   yToMinute,
   type CalendarColumn,
   type MinuteRange,
-  type PlacedBooking,
 } from "./layout";
+import { useBlockDrag } from "./use-block-drag";
 
 const BLOCK_STYLES: Record<Booking["status"], string> = {
   pending: "bg-warning-soft border-warning",
@@ -28,18 +28,6 @@ const BLOCK_STYLES: Record<Booking["status"], string> = {
   completed: "bg-success-soft border-success",
   cancelled: "bg-muted border-muted-foreground/40 text-muted-foreground line-through",
 };
-
-const DRAG_THRESHOLD = 4;
-
-interface DragState {
-  booking: Booking;
-  duration: number;
-  grabOffset: number;
-  x: number;
-  y: number;
-  active: boolean;
-  target: { column: CalendarColumn; minute: number } | null;
-}
 
 function shadedSegments(column: CalendarColumn, range: MinuteRange): MinuteRange[] {
   const out: MinuteRange[] = [];
@@ -79,58 +67,8 @@ export function TimeGrid({
   const hours = Array.from({ length: (range.end - range.start) / 60 + 1 }, (_, i) => range.start + i * 60);
   const minColumn = mode === "day" ? 160 : 128;
 
-  const drag = useRef<DragState | null>(null);
-  const suppressClick = useRef(false);
-  const [ghost, setGhost] = useState<{ bookingId: string; columnKey: string; minute: number; duration: number } | null>(null);
+  const { scrollRef, cornerRef, ghost, isDragging, blockHandlers } = useBlockDrag({ columns, range, onMove });
   const [hover, setHover] = useState<{ columnKey: string; minute: number } | null>(null);
-
-  const columnAt = (x: number, y: number) => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-column-key]");
-    const column = el ? columns.find((c) => c.key === el.dataset.columnKey) : undefined;
-    return el && column ? { el, column } : null;
-  };
-
-  const onBlockPointerDown = (e: PointerEvent<HTMLButtonElement>, placed: PlacedBooking) => {
-    const { booking } = placed;
-    if (e.button !== 0 || (booking.status !== "pending" && booking.status !== "confirmed")) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    drag.current = {
-      booking,
-      duration: placed.durationMinutes,
-      grabOffset: e.clientY - rect.top,
-      x: e.clientX,
-      y: e.clientY,
-      active: false,
-      target: null,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const onBlockPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    if (!d.active && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_THRESHOLD) return;
-    d.active = true;
-    const hit = columnAt(e.clientX, e.clientY);
-    if (!hit) return;
-    const top = e.clientY - hit.el.getBoundingClientRect().top - d.grabOffset;
-    const minute = yToMinute(top, range, d.duration);
-    d.target = { column: hit.column, minute };
-    setGhost({ bookingId: d.booking.id, columnKey: hit.column.key, minute, duration: d.duration });
-  };
-
-  const endDrag = (e: PointerEvent<HTMLButtonElement>, commit: boolean) => {
-    const d = drag.current;
-    drag.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (!d?.active) {
-      setGhost(null);
-      return;
-    }
-    suppressClick.current = true;
-    if (commit && d.target) onMove(d.booking, d.target.column, d.target.minute);
-    setGhost(null);
-  };
 
   const onColumnClick = (e: MouseEvent<HTMLDivElement>, column: CalendarColumn) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -139,7 +77,7 @@ export function TimeGrid({
   };
 
   const onColumnMove = (e: MouseEvent<HTMLDivElement>, column: CalendarColumn) => {
-    if (drag.current?.active || (e.target as HTMLElement).closest("button")) {
+    if (isDragging() || (e.target as HTMLElement).closest("button")) {
       setHover(null);
       return;
     }
@@ -148,7 +86,7 @@ export function TimeGrid({
   };
 
   return (
-    <div className="max-h-[calc(100dvh-17rem)] min-h-96 overflow-auto rounded-lg border bg-surface">
+    <div ref={scrollRef} className="max-h-[calc(100dvh-17rem)] min-h-96 overflow-auto rounded-lg border bg-surface">
       <div
         className="grid"
         style={{
@@ -157,7 +95,7 @@ export function TimeGrid({
         }}
       >
         {/* Header row */}
-        <div className="sticky top-0 left-0 z-30 border-r border-b bg-surface" />
+        <div ref={cornerRef} className="sticky top-0 left-0 z-30 border-r border-b bg-surface" />
         {columns.map((c) => (
           <div
             key={c.key}
@@ -242,7 +180,7 @@ export function TimeGrid({
                     className={cn(
                       "absolute z-[5] overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-left text-xs leading-tight text-foreground shadow-xs transition-shadow hover:shadow-md focus-visible:z-20",
                       BLOCK_STYLES[b.status],
-                      draggable && "cursor-grab touch-none active:cursor-grabbing",
+                      draggable && "cursor-grab select-none [-webkit-touch-callout:none] active:cursor-grabbing",
                       moving && "animate-pulse opacity-70",
                       ghost?.bookingId === b.id && "opacity-40",
                     )}
@@ -253,17 +191,7 @@ export function TimeGrid({
                       width: `calc(${100 / p.lanes}% - 4px)`,
                     }}
                     aria-label={`${formatTimeRange(b.startAt, b.endAt)}, ${customer}, ${service} with ${barber}, ${BOOKING_STATUS_LABELS[b.status]}.${draggable ? " Drag to move, or open for details." : ""}`}
-                    onPointerDown={(e) => onBlockPointerDown(e, p)}
-                    onPointerMove={onBlockPointerMove}
-                    onPointerUp={(e) => endDrag(e, true)}
-                    onPointerCancel={(e) => endDrag(e, false)}
-                    onClick={() => {
-                      if (suppressClick.current) {
-                        suppressClick.current = false;
-                        return;
-                      }
-                      onBookingClick(b);
-                    }}
+                    {...blockHandlers(p, () => onBookingClick(b))}
                   >
                     <span className="block truncate">
                       <span className="font-semibold tabular-nums">{formatTime(b.startAt)}</span> {customer}

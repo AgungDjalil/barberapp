@@ -71,6 +71,33 @@ describe("BookingCalendar (day view)", () => {
     expect(onSelect).toHaveBeenCalledWith(booking);
   });
 
+  it("opens details on a quick tap with a finger", async () => {
+    const onSelect = vi.fn();
+    render(<Harness onNew={vi.fn()} onSelect={onSelect} />, { wrapper });
+    const block = await screen.findByRole("button", { name: /Andi Wijaya/ });
+    fireEvent.pointerDown(block, { pointerType: "touch", pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(block, { pointerType: "touch", pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.click(block);
+    expect(onSelect).toHaveBeenCalledWith(booking);
+  });
+
+  it("lets a finger swipe over a booking scroll instead of dragging it", async () => {
+    render(<Harness onNew={vi.fn()} onSelect={vi.fn()} />, { wrapper });
+    const block = await screen.findByRole("button", { name: /Andi Wijaya/ });
+    expect(block).not.toHaveClass("touch-none");
+    const capture = vi.spyOn(block, "setPointerCapture");
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(block, { pointerType: "touch", pointerId: 1, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(block, { pointerType: "touch", pointerId: 1, clientX: 10, clientY: 60 });
+      vi.advanceTimersByTime(1000);
+      expect(block).not.toHaveClass("opacity-40");
+      expect(capture).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("starts a new booking from an empty slot with date, time and barber filled in", async () => {
     const onNew = vi.fn();
     render(<Harness onNew={onNew} onSelect={vi.fn()} />, { wrapper });

@@ -191,7 +191,7 @@ export function BookingCalendar({
               ))}
             </ul>
             <p>
-              Click an empty slot to add a booking. Drag a booking to move it. Shaded time is closed or a day off.
+              Click an empty slot to add a booking. Drag a booking to move it (on a touch screen, press and hold it first). Shaded time is closed or a day off.
               {filters.status === "cancelled" ? "" : " Cancelled bookings are hidden."}
             </p>
           </div>

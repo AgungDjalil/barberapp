@@ -1,7 +1,7 @@
 import type { Barber, Booking, WeeklyHours } from "@barberbot/shared";
 import { describe, expect, it } from "vitest";
 import { shopDateTimeToIso } from "@/lib/time";
-import { dayColumns, gridRange, layoutColumn, planMove, PX_PER_MINUTE, weekColumns, yToMinute } from "./layout";
+import { dayColumns, edgeScrollDelta, gridRange, layoutColumn, planMove, PX_PER_MINUTE, weekColumns, yToMinute } from "./layout";
 
 const MONDAY = "2026-11-16";
 const week = (closed: number[] = []): WeeklyHours =>
@@ -102,5 +102,22 @@ describe("planMove", () => {
   });
   it("moves to another barber in day view", () => {
     expect(budi && planMove(b, budi, 11 * 60)).toEqual({ startAt: b.startAt, barberId: "brb_b" });
+  });
+});
+
+describe("edgeScrollDelta", () => {
+  const area = { left: 56, top: 50, right: 400, bottom: 600 };
+
+  it("doesn't scroll away from the edges", () => {
+    expect(edgeScrollDelta({ x: 200, y: 300 }, area)).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("scrolls back near the top and left, forward near the bottom and right", () => {
+    expect(edgeScrollDelta({ x: 60, y: 60 }, area)).toEqual({ dx: -15, dy: -13 });
+    expect(edgeScrollDelta({ x: 390, y: 590 }, area)).toEqual({ dx: 13, dy: 13 });
+  });
+
+  it("caps the speed at the edge and beyond it", () => {
+    expect(edgeScrollDelta({ x: 0, y: 700 }, area)).toEqual({ dx: -16, dy: 16 });
   });
 });

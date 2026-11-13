@@ -197,3 +197,30 @@ export function planMove(
   if (sameTime && sameBarber) return null;
   return barberId && barberId !== booking.barberId ? { startAt, barberId } : { startAt };
 }
+
+export interface EdgeArea {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * How far to scroll the grid this frame while a booking is dragged near its
+ * edge: 0 outside the edge zone, ramping up to `maxSpeed` px at the edge.
+ */
+export function edgeScrollDelta(
+  pointer: { x: number; y: number },
+  area: EdgeArea,
+  zone = 48,
+  maxSpeed = 16,
+): { dx: number; dy: number } {
+  const axis = (pos: number, start: number, end: number) => {
+    const fromStart = pos - start;
+    const fromEnd = end - pos;
+    if (fromStart < zone) return -Math.round(maxSpeed * Math.min(1, (zone - fromStart) / zone));
+    if (fromEnd < zone) return Math.round(maxSpeed * Math.min(1, (zone - fromEnd) / zone));
+    return 0;
+  };
+  return { dx: axis(pointer.x, area.left, area.right), dy: axis(pointer.y, area.top, area.bottom) };
+}
