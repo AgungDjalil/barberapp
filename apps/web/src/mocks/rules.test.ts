@@ -70,6 +70,27 @@ describe("checkSlot: double booking", () => {
   });
 });
 
+describe("checkSlot: closures", () => {
+  const shopClosure = { id: "cls_1", fromDate: MONDAY, toDate: MONDAY, reason: "Shop renovation", createdAt: NOW.toISOString() };
+  const rakaClosure = { id: "cls_2", fromDate: MONDAY, toDate: MONDAY, barberId: raka.id, reason: "Leave", createdAt: NOW.toISOString() };
+  const closures = [shopClosure, rakaClosure];
+
+  it("rejects a slot on a shop-wide closure day with the reason", () => {
+    const error = checkSlot(shopDateTimeToIso(MONDAY, "11:00"), ctx({ closures: [shopClosure] }));
+    expect(error?.code).toBe("OUTSIDE_HOURS");
+    expect(error?.message).toContain("Shop renovation");
+  });
+
+  it("rejects only the closed barber on a barber-specific closure", () => {
+    expect(checkSlot(shopDateTimeToIso(MONDAY, "11:00"), ctx({ closures: [rakaClosure] }))?.code).toBe("OUTSIDE_HOURS");
+    expect(checkSlot(shopDateTimeToIso(MONDAY, "12:00"), ctx({ barber: dimas, closures: [rakaClosure] }))).toBeNull();
+  });
+
+  it("keeps booking outside the closure range", () => {
+    expect(checkSlot(shopDateTimeToIso("2026-11-17", "11:00"), ctx({ closures }))).toBeNull();
+  });
+});
+
 describe("checkSlot: hours", () => {
   it("rejects a slot when the shop is closed that day", () => {
     const closedMonday = allWeek("09:00", "21:00", [0]);

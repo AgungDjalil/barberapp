@@ -158,6 +158,7 @@ export const bookingHandlers = [
         barbers,
         openingHours: db.openingHours,
         bookings: db.bookings,
+        closures: db.closures,
         now: new Date(),
         excludeBookingId,
       }),

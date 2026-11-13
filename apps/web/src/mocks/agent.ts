@@ -184,7 +184,7 @@ function findSlots(db: MockDb, state: AgentState, now: Date): { date: ISODate; s
   const barbers = state.barberId ? db.barbers.filter((b) => b.id === state.barberId) : db.barbers;
   const dates = state.date ? [state.date] : Array.from({ length: 7 }, (_, i) => addDays(shopToday(now), i));
   for (const date of dates) {
-    const slots = availableSlots(date, { service, barbers, openingHours: db.openingHours, bookings: db.bookings, now });
+    const slots = availableSlots(date, { service, barbers, openingHours: db.openingHours, bookings: db.bookings, closures: db.closures, now });
     if (slots.length > 0 || state.date) return { date, slots };
   }
   return null;

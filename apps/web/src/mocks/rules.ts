@@ -10,6 +10,7 @@ import {
   type Barber,
   type Booking,
   type BookingStatus,
+  type Closure,
   type ID,
   type ISODate,
   type ISODateTime,
@@ -17,7 +18,7 @@ import {
   type WeeklyHours,
 } from "@barberbot/shared";
 import { addMinutes, hhmmToMinutes, overlaps, shopDateTimeToIso, toShopParts } from "@/lib/time";
-import { formatTimeRange } from "@/lib/format";
+import { formatDate, formatTimeRange } from "@/lib/format";
 
 export type SlotErrorCode = "VALIDATION" | "IN_PAST" | "OUTSIDE_HOURS" | "CONFLICT";
 
@@ -32,6 +33,8 @@ export interface SlotContext {
   openingHours: WeeklyHours;
   /** All bookings; the rules pick the relevant ones. */
   bookings: readonly Booking[];
+  /** Special closed days; a slot inside one is rejected. */
+  closures?: readonly Closure[] | undefined;
   now: Date;
   /** The booking being edited, so it does not conflict with itself. */
   excludeBookingId?: ID | undefined;
@@ -81,6 +84,20 @@ export function checkSlot(startAt: ISODateTime, ctx: SlotContext): SlotError | n
     };
   }
 
+  // Special closures block whole days, for the shop or the one barber.
+  const closure = (ctx.closures ?? []).find(
+    (c) => start.date >= c.fromDate && start.date <= c.toDate && (!c.barberId || c.barberId === ctx.barber.id),
+  );
+  if (closure) {
+    const day = formatDate(shopDateTimeToIso(start.date, "12:00"));
+    return {
+      code: "OUTSIDE_HOURS",
+      message: closure.barberId
+        ? `${ctx.barber.name} is off on ${day}.`
+        : `The shop is closed on ${day}${closure.reason ? ` (${closure.reason})` : ""}.`,
+    };
+  }
+
   const clash = findConflict(ctx.barber.id, startAt, endAt, ctx.bookings, ctx.excludeBookingId);
   if (clash) {
     return {
@@ -113,6 +130,7 @@ export interface AvailabilityContext {
   barbers: readonly Barber[];
   openingHours: WeeklyHours;
   bookings: readonly Booking[];
+  closures?: readonly Closure[] | undefined;
   now: Date;
   excludeBookingId?: ID | undefined;
 }
@@ -136,6 +154,7 @@ export function availableSlots(date: ISODate, ctx: AvailabilityContext): Availab
         barber,
         openingHours: ctx.openingHours,
         bookings: ctx.bookings,
+        closures: ctx.closures,
         now: ctx.now,
         excludeBookingId: ctx.excludeBookingId,
       });

@@ -41,6 +41,7 @@ export function createBooking(
     barber: refs.barber,
     openingHours: db.openingHours,
     bookings: db.bookings,
+    closures: db.closures,
     now: options.now,
   });
   if (error) return { ok: false, error };
@@ -82,6 +83,7 @@ export function updateBooking(db: MockDb, id: ID, patch: Partial<BookingInput>, 
     barber: refs.barber,
     openingHours: db.openingHours,
     bookings: db.bookings,
+    closures: db.closures,
     now,
     excludeBookingId: existing.id,
     // An unchanged start time may already be in the past (e.g. editing the customer).
