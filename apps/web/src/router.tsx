@@ -29,6 +29,10 @@ export const router = createBrowserRouter(
         },
         { path: "bookings", lazy: () => import("@/features/bookings/bookings-page").then((m) => ({ Component: m.BookingsPage })) },
         { path: "customers", lazy: () => import("@/features/customers/customers-page").then((m) => ({ Component: m.CustomersPage })) },
+        {
+          path: "customers/:id",
+          lazy: () => import("@/features/customers/customer-detail-page").then((m) => ({ Component: m.CustomerDetailPage })),
+        },
         { path: "services", lazy: () => import("@/features/catalog/services-page").then((m) => ({ Component: m.ServicesPage })) },
         { path: "barbers", lazy: () => import("@/features/catalog/barbers-page").then((m) => ({ Component: m.BarbersPage })) },
         { path: "faq", lazy: () => import("@/features/catalog/faq-page").then((m) => ({ Component: m.FaqPage })) },
