@@ -77,7 +77,7 @@ Every error response has this body:
 | POST | `/conversations/:id/messages` | `StaffReplyInput` | `Message` (201) | any | Status must be `human` (409 otherwise). 422 `WINDOW_EXPIRED` if the customer's last message is more than 24 hours old. |
 | GET | `/conversations/:id/events` | `?access_token` | SSE stream | any | Events `message` (a `Message`) and `status` (`{ status }`). In mock mode, timers stand in for this stream. |
 | GET | `/simulator/session` | | `SimulatorSession` | any | The demo customer's conversation, created on first use. Mock and demo only. |
-| POST | `/simulator/messages` | `SimulatorMessageInput` | `SimulatorSendResponse` (201) | any | Sends a message as the customer and returns the bot's replies. No replies while the chat is with a human. A closed chat reopens with the bot. Bookings the bot makes start as `pending`. Mock and demo only. |
+| POST | `/simulator/messages` | `SimulatorMessageInput` | `SimulatorSendResponse` (201) | any | Sends a message as the customer and returns the bot's replies. No replies while the chat is with a human. A closed chat reopens with the bot. Bookings the bot makes start as `pending`. Asks for the address and creates a home booking when the customer requests a home service. Mock and demo only. |
 | GET | `/stats/overview` | | `StatsOverview` | any | |
 
 ## Booking rules
@@ -89,6 +89,10 @@ These rules are enforced on create and edit, and by the availability endpoint.
 3. A barber cannot have two overlapping bookings. Pending, confirmed and completed bookings block their slot. Cancelled bookings free it. Back-to-back bookings are allowed.
 4. A new start time cannot be in the past.
 5. Status changes: `pending` → `confirmed` or `cancelled`; `confirmed` → `completed` or `cancelled`. `cancelled` and `completed` are final.
+
+## Home service
+
+A booking may be a home visit: optional `visitType: "home"`, `address` and `location { lat, lng }` (shop geocode of the address; `null` if geocoding failed). Absent `visitType` means a shop visit. Slot rules are identical — a home visit blocks the barber exactly like a shop booking. Home bookings are created by the bot when the customer asks for a home service; staff create shop visits.
 
 ## Stats definitions
 

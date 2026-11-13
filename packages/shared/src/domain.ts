@@ -37,6 +37,18 @@ export const WEEKDAY_LABELS: Record<Weekday, string> = {
 export const ROLES = ["admin", "staff"] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Where a service happens: at the shop, or the barber travels to the customer. */
+export const VISIT_TYPES = ["shop", "home"] as const;
+export type VisitType = (typeof VISIT_TYPES)[number];
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+/** Jl. Kemang Raya No. 18, South Jakarta. */
+export const SHOP_GEO: GeoPoint = { lat: -6.2607, lng: 106.815 };
+
 export const BOOKING_STATUSES = ["pending", "confirmed", "cancelled", "completed"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
@@ -113,6 +125,12 @@ export interface Booking {
   endAt: ISODateTime;
   status: BookingStatus;
   createdAt: ISODateTime;
+  /** Absent means a shop visit. Home visits are created by the bot. */
+  visitType?: VisitType;
+  /** The customer's address for a home visit. */
+  address?: string;
+  /** Shop geocode of the address; null when geocoding failed. */
+  location?: GeoPoint | null;
 }
 
 export interface Conversation {

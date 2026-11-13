@@ -2,7 +2,7 @@
  * Store operations used by more than one handler (the bookings API and, later,
  * the Simulator bot). They validate against the domain rules and never touch HTTP.
  */
-import type { Booking, BookingInput, BookingStatus, ID } from "@barberbot/shared";
+import type { Booking, BookingInput, BookingStatus, GeoPoint, ID } from "@barberbot/shared";
 import { addMinutes } from "@/lib/time";
 import type { MockDb } from "./db";
 import { checkSlot, type SlotError } from "./rules";
@@ -28,7 +28,7 @@ function resolveRefs(db: MockDb, input: BookingInput) {
 export function createBooking(
   db: MockDb,
   input: BookingInput,
-  options: { status: BookingStatus; now: Date },
+  options: { status: BookingStatus; now: Date; visit?: { address: string; location: GeoPoint | null } | undefined },
 ): OpResult<Booking> {
   const refs = resolveRefs(db, input);
   if (!refs.ok) return refs;
@@ -54,6 +54,7 @@ export function createBooking(
     endAt: addMinutes(startAt, refs.service.durationMinutes),
     status: options.status,
     createdAt: options.now.toISOString(),
+    ...(options.visit ? { visitType: "home" as const, address: options.visit.address, location: options.visit.location } : {}),
   };
   mutate((state) => state.bookings.push(booking));
   return { ok: true, value: booking };
