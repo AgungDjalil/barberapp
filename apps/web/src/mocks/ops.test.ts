@@ -19,7 +19,7 @@ const andi: Customer = { id: "cus_1", name: "Andi", phone: "+6281234567801", cre
 
 function db(bookings: Booking[] = []): MockDb {
   return {
-    version: 1,
+    version: 2,
     seededForWeek: MONDAY,
     users: [],
     services: [haircut],
@@ -28,6 +28,7 @@ function db(bookings: Booking[] = []): MockDb {
     openingHours: allWeek("09:00", "21:00"),
     customers: [andi],
     bookings,
+    closures: [],
     conversations: [],
     messages: [],
     simulatorCustomerId: "cus_simulator",
