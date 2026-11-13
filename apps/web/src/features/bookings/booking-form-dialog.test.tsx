@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { ApiError, api } from "@/api/client";
 import { shopDateTimeToIso } from "@/lib/time";
 import { BookingFormDialog } from "./booking-form-dialog";
@@ -150,6 +151,65 @@ describe("BookingFormDialog", () => {
     await user.click(screen.getByRole("button", { name: "Create booking" }));
 
     await waitFor(() => expect(createCustomer).toHaveBeenCalledWith({ name: "Bu Sari" }));
+  });
+
+  it("rejects a walk-in name longer than 60 characters", async () => {
+    const user = userEvent.setup();
+    const createCustomer = vi.spyOn(api.customers, "create");
+    const create = vi.spyOn(api.bookings, "create");
+    renderDialog({ booking: null });
+
+    await user.click(await screen.findByRole("checkbox", { name: /Walk-in/ }));
+    await user.type(screen.getByLabelText("Walk-in name"), "a".repeat(61));
+    await user.click(screen.getByRole("button", { name: "Create booking" }));
+
+    expect(await screen.findByText("At most 60 characters")).toBeInTheDocument();
+    expect(screen.getByLabelText("Walk-in name").closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+    expect(createCustomer).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a walk-in name shorter than 2 characters", async () => {
+    const user = userEvent.setup();
+    const createCustomer = vi.spyOn(api.customers, "create");
+    const create = vi.spyOn(api.bookings, "create");
+    renderDialog({ booking: null });
+
+    await user.click(await screen.findByRole("checkbox", { name: /Walk-in/ }));
+    await user.type(screen.getByLabelText("Walk-in name"), "A");
+    await user.click(screen.getByRole("button", { name: "Create booking" }));
+
+    expect(await screen.findByText("At least 2 characters")).toBeInTheDocument();
+    expect(createCustomer).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("shows a toast when a server field error is not a form field", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api.customers, "create").mockRejectedValue(
+      new ApiError(400, "VALIDATION", "Some fields need attention.", {
+        phone: "Use E.164 form, e.g. +6281234567890",
+      }),
+    );
+    vi.mocked(toast.error).mockClear();
+    const { onClose } = renderDialog({ booking: null });
+
+    await user.click(await screen.findByRole("checkbox", { name: /Walk-in/ }));
+    await user.type(screen.getByLabelText("Walk-in name"), "Bu Sari");
+    await user.click(screen.getByRole("combobox", { name: "Service" }));
+    await user.click(await screen.findByRole("option", { name: /Haircut/ }));
+    await user.click(screen.getByRole("combobox", { name: "Barber" }));
+    await user.click(await screen.findByRole("option", { name: "Raka Pratama" }));
+    await user.clear(screen.getByLabelText("Date"));
+    await user.type(screen.getByLabelText("Date"), DATE);
+    await waitFor(() => expect(screen.getByText(/1 free time/)).toBeInTheDocument());
+    await user.click(screen.getByRole("combobox", { name: "Time" }));
+    const listbox = await screen.findByRole("listbox");
+    await user.click(within(listbox).getByRole("option", { name: /^11:00$/ }));
+    await user.click(screen.getByRole("button", { name: "Create booking" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Some fields need attention."));
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("shows a clear error under the time when the slot conflicts", async () => {

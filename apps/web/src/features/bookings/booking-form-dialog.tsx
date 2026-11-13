@@ -24,7 +24,7 @@ const bookingFormSchema = z
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
     time: z.string().regex(/^\d{2}:\d{2}$/, "Pick a time"),
     walkIn: z.boolean().optional(),
-    walkInName: z.string().trim().max(60).optional(),
+    walkInName: z.string().trim().min(2, "At least 2 characters").max(60, "At most 60 characters").optional(),
   })
   .superRefine((values, ctx) => {
     if (!values.walkIn && !values.customerId) {
@@ -34,6 +34,16 @@ const bookingFormSchema = z
 type BookingFormValues = z.infer<typeof bookingFormSchema>;
 
 const SLOT_ERRORS = new Set(["CONFLICT", "OUTSIDE_HOURS", "IN_PAST"]);
+
+/** Keys the server may send in `fieldErrors`, mapped to the form field that shows them. */
+const SERVER_FIELD_MAP: Record<string, keyof BookingFormValues | undefined> = {
+  customerId: "customerId",
+  serviceId: "serviceId",
+  barberId: "barberId",
+  date: "date",
+  startAt: "time",
+  walkInName: "walkInName",
+};
 
 export function BookingFormDialog({
   booking,
@@ -149,7 +159,11 @@ export function BookingFormDialog({
       }
       if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) {
         for (const [key, message] of Object.entries(error.fieldErrors)) {
-          const field = key === "startAt" ? "time" : (key as keyof BookingFormValues);
+          const field = SERVER_FIELD_MAP[key];
+          if (field === undefined) {
+            toast.error(errorMessage(error));
+            return;
+          }
           form.setError(field, { type: "server", message });
         }
         return;
@@ -174,7 +188,7 @@ export function BookingFormDialog({
         </p>
       ) : (
         <FieldGroup>
-          <Field data-invalid={errors.customerId ? true : undefined}>
+          <Field data-invalid={errors.customerId || errors.walkInName ? true : undefined}>
             {walkIn ? (
               <>
                 <FieldLabel htmlFor="booking-walkin-name">Walk-in name</FieldLabel>
@@ -185,11 +199,13 @@ export function BookingFormDialog({
                     <Input
                       id="booking-walkin-name"
                       placeholder={walkInPlaceholder}
+                      aria-invalid={errors.walkInName ? true : undefined}
                       {...field}
                       value={field.value ?? ""}
                     />
                   )}
                 />
+                <FieldError errors={[errors.walkInName]} />
               </>
             ) : (
               <>
