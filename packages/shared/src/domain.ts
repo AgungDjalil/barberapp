@@ -133,6 +133,17 @@ export interface Booking {
   location?: GeoPoint | null;
 }
 
+/** The shop or one barber is closed for whole calendar days, from/to inclusive. */
+export interface Closure {
+  id: ID;
+  fromDate: ISODate;
+  toDate: ISODate;
+  /** Absent means the whole shop. */
+  barberId?: ID;
+  reason?: string;
+  createdAt: ISODateTime;
+}
+
 export interface Conversation {
   id: ID;
   customerId: ID;

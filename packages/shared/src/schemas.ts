@@ -103,6 +103,18 @@ export const simulatorMessageInputSchema = z.object({
   text: z.string().trim().min(1, "Write a message").max(1000, "At most 1000 characters"),
 });
 
+export const closureInputSchema = z
+  .object({
+    fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a start date"),
+    toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick an end date"),
+    barberId: idSchema.optional(),
+    reason: z.string().trim().max(120, "At most 120 characters").optional(),
+  })
+  .refine((c) => c.toDate >= c.fromDate, {
+    message: "The end date must be on or after the start date",
+    path: ["toDate"],
+  });
+
 export const conversationStatusSchema = z.enum(CONVERSATION_STATUSES);
 
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -115,3 +127,4 @@ export type BookingInput = z.infer<typeof bookingInputSchema>;
 export type BookingStatusInput = z.infer<typeof bookingStatusInputSchema>;
 export type StaffReplyInput = z.infer<typeof staffReplyInputSchema>;
 export type SimulatorMessageInput = z.infer<typeof simulatorMessageInputSchema>;
+export type ClosureInput = z.infer<typeof closureInputSchema>;

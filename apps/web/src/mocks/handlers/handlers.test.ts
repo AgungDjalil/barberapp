@@ -124,6 +124,13 @@ describe("mock API", () => {
     expect((await call("GET", `/api/stats/revenue?from=${addDays(shopToday(), 6)}&to=${shopToday()}`, undefined, token)).status).toBe(400);
   });
 
+  it("seeds one demo closure next week", () => {
+    const db = createSeed(new Date());
+    expect(db.closures).toHaveLength(1);
+    expect(db.closures[0]?.reason).toBe("Shop renovation");
+    expect(db.closures[0]?.barberId).toBeUndefined(); // whole shop
+  });
+
   it("forbids staff from managing services, but allows FAQ edits", async () => {
     const token = await login("staff@barberbot.demo", "staff123");
     const service = await call(

@@ -6,6 +6,7 @@ import type {
   Barber,
   Booking,
   BookingStatus,
+  Closure,
   Conversation,
   ConversationStatus,
   Customer,
@@ -264,6 +265,17 @@ export function createSeed(now: Date = new Date()): MockDb {
   addHomeBooking(addDays(monday, 8));
   bookings.sort((a, b) => a.startAt.localeCompare(b.startAt));
 
+  // ---- a demo closure next week, so the Opening hours page and calendar have one ----
+  const closures: Closure[] = [
+    {
+      id: "cls_renovation",
+      fromDate: addDays(monday, 10),
+      toDate: addDays(monday, 10),
+      reason: "Shop renovation",
+      createdAt: minutesAgo(now, 60),
+    },
+  ];
+
   // ---- conversations ----
   const conversations: Conversation[] = [];
   const messages: Message[] = [];
@@ -362,7 +374,7 @@ export function createSeed(now: Date = new Date()): MockDb {
   ], true);
 
   return {
-    version: 1,
+    version: 2,
     seededForWeek: monday,
     users,
     services,
@@ -371,6 +383,7 @@ export function createSeed(now: Date = new Date()): MockDb {
     openingHours,
     customers: [...customers, simulatorCustomer],
     bookings,
+    closures,
     conversations,
     messages,
     simulatorCustomerId: simulatorCustomer.id,

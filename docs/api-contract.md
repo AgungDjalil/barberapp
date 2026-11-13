@@ -90,6 +90,7 @@ These rules are enforced on create and edit, and by the availability endpoint.
 3. A barber cannot have two overlapping bookings. Pending, confirmed and completed bookings block their slot. Cancelled bookings free it. Back-to-back bookings are allowed.
 4. A new start time cannot be in the past.
 5. Status changes: `pending` → `confirmed` or `cancelled`; `confirmed` → `completed` or `cancelled`. `cancelled` and `completed` are final.
+6. A closure blocks every start on its dates (whole shop, or the one barber when `barberId` is set) with `OUTSIDE_HOURS`.
 
 ## Home service
 

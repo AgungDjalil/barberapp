@@ -16,7 +16,7 @@ function readStored(): MockDb | null {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<MockDb>;
-    return parsed.version === 1 ? (parsed as MockDb) : null;
+    return parsed.version === 2 ? (parsed as MockDb) : null;
   } catch {
     return null;
   }
