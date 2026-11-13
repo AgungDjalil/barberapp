@@ -100,6 +100,58 @@ describe("BookingFormDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("creates a walk-in customer then the booking", async () => {
+    const user = userEvent.setup();
+    const createCustomer = vi
+      .spyOn(api.customers, "create")
+      .mockResolvedValue({ id: "cus_walkin", name: "Walk-in · Mon, 7 Jan 2030", phone: "", createdAt: "" });
+    const create = vi.spyOn(api.bookings, "create").mockResolvedValue({ ...booking, id: "bkg_new", customerId: "cus_walkin" });
+    const { onClose } = renderDialog({ booking: null });
+
+    await user.click(await screen.findByRole("checkbox", { name: /Walk-in/ }));
+    await user.click(screen.getByRole("combobox", { name: "Service" }));
+    await user.click(await screen.findByRole("option", { name: /Haircut/ }));
+    await user.click(screen.getByRole("combobox", { name: "Barber" }));
+    await user.click(await screen.findByRole("option", { name: "Raka Pratama" }));
+    await user.clear(screen.getByLabelText("Date"));
+    await user.type(screen.getByLabelText("Date"), DATE);
+    await waitFor(() => expect(screen.getByText(/1 free time/)).toBeInTheDocument());
+    await user.click(screen.getByRole("combobox", { name: "Time" }));
+    const listbox = await screen.findByRole("listbox");
+    await user.click(within(listbox).getByRole("option", { name: /^11:00$/ }));
+    await user.click(screen.getByRole("button", { name: "Create booking" }));
+
+    // formatDate(shopDateTimeToIso(DATE, 12:00)) is "Mon, 7 Jan 2030" (en-GB, Asia/Jakarta).
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledWith({ name: "Walk-in · Mon, 7 Jan 2030" }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ customerId: "cus_walkin" })));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("uses a typed walk-in name when given", async () => {
+    const user = userEvent.setup();
+    const createCustomer = vi
+      .spyOn(api.customers, "create")
+      .mockResolvedValue({ id: "cus_walkin", name: "Bu Sari", phone: "", createdAt: "" });
+    vi.spyOn(api.bookings, "create").mockResolvedValue({ ...booking, id: "bkg_new", customerId: "cus_walkin" });
+    renderDialog({ booking: null });
+
+    await user.click(await screen.findByRole("checkbox", { name: /Walk-in/ }));
+    await user.type(screen.getByLabelText("Walk-in name"), "Bu Sari");
+    await user.click(screen.getByRole("combobox", { name: "Service" }));
+    await user.click(await screen.findByRole("option", { name: /Haircut/ }));
+    await user.click(screen.getByRole("combobox", { name: "Barber" }));
+    await user.click(await screen.findByRole("option", { name: "Raka Pratama" }));
+    await user.clear(screen.getByLabelText("Date"));
+    await user.type(screen.getByLabelText("Date"), DATE);
+    await waitFor(() => expect(screen.getByText(/1 free time/)).toBeInTheDocument());
+    await user.click(screen.getByRole("combobox", { name: "Time" }));
+    const listbox = await screen.findByRole("listbox");
+    await user.click(within(listbox).getByRole("option", { name: /^11:00$/ }));
+    await user.click(screen.getByRole("button", { name: "Create booking" }));
+
+    await waitFor(() => expect(createCustomer).toHaveBeenCalledWith({ name: "Bu Sari" }));
+  });
+
   it("shows a clear error under the time when the slot conflicts", async () => {
     const user = userEvent.setup();
     const message = "Raka Pratama already has a booking from 11:00–11:45. Pick another time or barber.";

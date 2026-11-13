@@ -110,5 +110,6 @@ When `VITE_USE_MOCKS=true`, `main.tsx` starts a service worker before rendering.
 ## Notes
 
 - The booking form only offers existing customers, because customers are created when they message the shop on WhatsApp. In the demo, the Simulator plays that role.
+- Walk-in bookings create an anonymous customer named "Walk-in · <date>"; rename later is out of scope.
 - Bookings created by staff start as `confirmed`. Bookings created by the bot start as `pending` for staff to confirm.
 - TypeScript is pinned to 6.0 because typescript-eslint does not support 7.x yet.

@@ -1,4 +1,11 @@
-import type { AvailabilityQuery, BookingInput, BookingQuery, BookingStatus, ID } from "@barberbot/shared";
+import type {
+  AvailabilityQuery,
+  BookingInput,
+  BookingQuery,
+  BookingStatus,
+  CustomerInput,
+  ID,
+} from "@barberbot/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
@@ -18,6 +25,14 @@ export function useAvailability(query: Partial<AvailabilityQuery>) {
     queryFn: () => api.availability.get({ ...query, serviceId: serviceId ?? "", date: date ?? "" }),
     enabled: Boolean(serviceId && date),
     staleTime: 0,
+  });
+}
+
+export function useCreateCustomer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CustomerInput) => api.customers.create(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.customersAll }),
   });
 }
 

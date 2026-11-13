@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
 import { FormDialog } from "@/components/form-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,15 +14,23 @@ import { barbersApi, servicesApi, useOpeningHours } from "@/features/catalog/que
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatDuration, formatIdr } from "@/lib/format";
 import { hhmmToMinutes, minutesToHHmm, shopDateTimeToIso, shopToday, toShopParts, weekdayOf } from "@/lib/time";
-import { useAvailability, useCustomers, useSaveBooking } from "./queries";
+import { useAvailability, useCustomers, useCreateCustomer, useSaveBooking } from "./queries";
 
-const bookingFormSchema = z.object({
-  customerId: z.string().min(1, "Pick a customer"),
-  serviceId: z.string().min(1, "Pick a service"),
-  barberId: z.string().min(1, "Pick a barber"),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
-  time: z.string().regex(/^\d{2}:\d{2}$/, "Pick a time"),
-});
+const bookingFormSchema = z
+  .object({
+    customerId: z.string(),
+    serviceId: z.string().min(1, "Pick a service"),
+    barberId: z.string().min(1, "Pick a barber"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date"),
+    time: z.string().regex(/^\d{2}:\d{2}$/, "Pick a time"),
+    walkIn: z.boolean().optional(),
+    walkInName: z.string().trim().max(60).optional(),
+  })
+  .superRefine((values, ctx) => {
+    if (!values.walkIn && !values.customerId) {
+      ctx.addIssue({ code: "custom", path: ["customerId"], message: "Pick a customer" });
+    }
+  });
 type BookingFormValues = z.infer<typeof bookingFormSchema>;
 
 const SLOT_ERRORS = new Set(["CONFLICT", "OUTSIDE_HOURS", "IN_PAST"]);
@@ -41,6 +50,7 @@ export function BookingFormDialog({
   const customers = useCustomers();
   const openingHours = useOpeningHours();
   const save = useSaveBooking();
+  const createCustomer = useCreateCustomer();
 
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingFormSchema),
@@ -51,6 +61,7 @@ export function BookingFormDialog({
           barberId: booking.barberId,
           date: toShopParts(booking.startAt).date,
           time: minutesToHHmm(toShopParts(booking.startAt).minutes),
+          walkIn: false,
         }
       : {
           customerId: "",
@@ -58,10 +69,14 @@ export function BookingFormDialog({
           barberId: initial?.barberId ?? "",
           date: initial?.date ?? shopToday(),
           time: initial?.time ?? "",
+          walkIn: false,
         },
   });
   const { errors } = form.formState;
-  const [serviceId, barberId, date] = useWatch({ control: form.control, name: ["serviceId", "barberId", "date"] });
+  const [serviceId, barberId, date, walkIn] = useWatch({
+    control: form.control,
+    name: ["serviceId", "barberId", "date", "walkIn"],
+  });
 
   const service = services.data?.find((s) => s.id === serviceId);
   const barber = barbers.data?.find((b) => b.id === barberId);
@@ -88,6 +103,9 @@ export function BookingFormDialog({
   }, [service, openingHours.data, date, availability.data, barberId]);
 
   const freeCount = timeOptions.filter((t) => t.free).length;
+  const walkInPlaceholder = /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? `Walk-in · ${formatDate(shopDateTimeToIso(date, 12 * 60))}`
+    : "Walk-in";
   const shopClosed =
     openingHours.data && /^\d{4}-\d{2}-\d{2}$/.test(date) ? !openingHours.data[weekdayOf(date)]?.open : false;
   const barberOff = barber && /^\d{4}-\d{2}-\d{2}$/.test(date) ? !barber.hours[weekdayOf(date)]?.open : false;
@@ -106,10 +124,17 @@ export function BookingFormDialog({
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
+      let customerId = values.customerId;
+      if (values.walkIn) {
+        const customer = await createCustomer.mutateAsync({
+          name: values.walkInName?.trim() || `Walk-in · ${formatDate(shopDateTimeToIso(values.date, 12 * 60))}`,
+        });
+        customerId = customer.id;
+      }
       await save.mutateAsync({
         id: booking?.id ?? null,
         input: {
-          customerId: values.customerId,
+          customerId,
           serviceId: values.serviceId,
           barberId: values.barberId,
           startAt: shopDateTimeToIso(values.date, values.time),
@@ -140,7 +165,7 @@ export function BookingFormDialog({
       title={booking ? "Edit booking" : "New booking"}
       description="Times are in Asia/Jakarta (WIB)."
       submitLabel={booking ? "Save changes" : "Create booking"}
-      pending={save.isPending}
+      pending={save.isPending || createCustomer.isPending}
       onSubmit={(e) => void onSubmit(e)}
     >
       {loadingRefs ? (
@@ -150,27 +175,65 @@ export function BookingFormDialog({
       ) : (
         <FieldGroup>
           <Field data-invalid={errors.customerId ? true : undefined}>
-            <FieldLabel htmlFor="booking-customer">Customer</FieldLabel>
+            {walkIn ? (
+              <>
+                <FieldLabel htmlFor="booking-walkin-name">Walk-in name</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="walkInName"
+                  render={({ field }) => (
+                    <Input
+                      id="booking-walkin-name"
+                      placeholder={walkInPlaceholder}
+                      {...field}
+                      value={field.value ?? ""}
+                    />
+                  )}
+                />
+              </>
+            ) : (
+              <>
+                <FieldLabel htmlFor="booking-customer">Customer</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="customerId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger id="booking-customer" className="w-full" aria-invalid={errors.customerId ? true : undefined}>
+                        <SelectValue placeholder="Pick a customer" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-72">
+                        {(customers.data ?? []).map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name} <span className="text-muted-foreground">{c.phone}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldDescription>Customers are added when they message the shop on WhatsApp.</FieldDescription>
+              </>
+            )}
+            <FieldError errors={[errors.customerId]} />
+          </Field>
+
+          <Field orientation="horizontal">
             <Controller
               control={form.control}
-              name="customerId"
+              name="walkIn"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="booking-customer" className="w-full" aria-invalid={errors.customerId ? true : undefined}>
-                    <SelectValue placeholder="Pick a customer" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-72">
-                    {(customers.data ?? []).map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} <span className="text-muted-foreground">{c.phone}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Checkbox
+                  id="booking-walkin"
+                  checked={field.value ?? false}
+                  onCheckedChange={(checked) => {
+                    field.onChange(checked === true);
+                    form.clearErrors("customerId");
+                  }}
+                />
               )}
             />
-            <FieldDescription>Customers are added when they message the shop on WhatsApp.</FieldDescription>
-            <FieldError errors={[errors.customerId]} />
+            <FieldLabel htmlFor="booking-walkin">Walk-in (no WhatsApp account)</FieldLabel>
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">

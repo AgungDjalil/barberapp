@@ -18,6 +18,7 @@ import type {
   ConversationListItem,
   ConversationQuery,
   Customer,
+  CustomerInput,
   CustomerQuery,
   FaqEntry,
   FaqInput,
@@ -161,6 +162,7 @@ export const api = {
   customers: {
     list: (query: CustomerQuery = {}) => get<Customer[]>("/customers", { ...query }),
     get: (id: ID) => get<Customer>(`/customers/${enc(id)}`),
+    create: (input: CustomerInput) => post<Customer>("/customers", input),
   },
   bookings: {
     list: (query: BookingQuery = {}) => get<Booking[]>("/bookings", { ...query }),
