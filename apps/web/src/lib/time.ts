@@ -70,6 +70,19 @@ export function startOfShopWeek(date: ISODate): ISODate {
   return addDays(date, -weekdayOf(date));
 }
 
+/** First day of the calendar month containing `date` (shop time). */
+export function startOfShopMonth(date: ISODate): ISODate {
+  const [y = "1970", m = "01"] = date.split("-");
+  return `${y}-${m}-01`;
+}
+
+/** Last day of the calendar month containing `date` (shop time). */
+export function endOfShopMonth(date: ISODate): ISODate {
+  const [y = "1970", m = "01"] = date.split("-");
+  const last = new Date(Date.UTC(Number(y), Number(m), 0)).getUTCDate();
+  return `${y}-${m}-${pad(last)}`;
+}
+
 export function addMinutes(iso: ISODateTime, minutes: number): ISODateTime {
   return new Date(new Date(iso).getTime() + minutes * MINUTE_MS).toISOString();
 }

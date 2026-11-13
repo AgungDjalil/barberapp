@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ChartColumn,
   CircleHelp,
   Clock,
   LayoutDashboard,
@@ -29,6 +30,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
       { to: "/conversations", label: "Conversations", icon: MessagesSquare, badge: "waitingHuman" },
       { to: "/bookings", label: "Bookings", icon: CalendarDays, badge: "pendingBookings" },
       { to: "/routes", label: "Routes", icon: Route },
+      { to: "/reports", label: "Reports", icon: ChartColumn },
       { to: "/customers", label: "Customers", icon: UsersRound },
     ],
   },
