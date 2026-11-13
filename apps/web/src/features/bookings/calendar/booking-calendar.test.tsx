@@ -53,6 +53,7 @@ describe("BookingCalendar (day view)", () => {
     vi.spyOn(api.services, "list").mockResolvedValue(services);
     vi.spyOn(api.customers, "list").mockResolvedValue(customers);
     vi.spyOn(api.openingHours, "get").mockResolvedValue(week);
+    vi.spyOn(api.closures, "list").mockResolvedValue([]);
     vi.spyOn(api.bookings, "list").mockResolvedValue([booking]);
   });
 

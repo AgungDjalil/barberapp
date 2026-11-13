@@ -105,6 +105,36 @@ describe("planMove", () => {
   });
 });
 
+describe("dayColumns / weekColumns: closures", () => {
+  const barbers = [raka];
+  const shopClosure = { id: "cls_1", fromDate: MONDAY, toDate: MONDAY, reason: "Renovation", createdAt: "" };
+  const rakaClosure = { id: "cls_2", fromDate: MONDAY, toDate: MONDAY, barberId: raka.id, createdAt: "" };
+  const tuesday = "2026-11-17";
+
+  it("empties the work ranges of a shop-wide closure day", () => {
+    const { columns } = dayColumns(MONDAY, barbers, week(), MONDAY, [shopClosure]);
+    expect(columns[0]?.work).toEqual([]);
+  });
+
+  it("empties only the closed barber's column in week view", () => {
+    const { columns } = weekColumns(MONDAY, week(), raka, MONDAY, [rakaClosure]);
+    const monday = columns.find((c) => c.date === MONDAY);
+    const tuesdayColumn = columns.find((c) => c.date === tuesday);
+    expect(monday?.work).toEqual([]);
+    expect(tuesdayColumn?.work.length).toBeGreaterThan(0);
+  });
+
+  it("keeps work when the closure is for another barber", () => {
+    const dimas: Barber = {
+      id: "brb_b",
+      name: "Dimas",
+      hours: ([0, 1, 2, 3, 4, 5, 6] as const).map((weekday) => ({ weekday, open: true, start: "12:00", end: "19:00" })),
+    };
+    const { columns } = dayColumns(MONDAY, [dimas], week(), MONDAY, [rakaClosure]);
+    expect(columns[0]?.work.length).toBeGreaterThan(0);
+  });
+});
+
 describe("edgeScrollDelta", () => {
   const area = { left: 56, top: 50, right: 400, bottom: 600 };
 

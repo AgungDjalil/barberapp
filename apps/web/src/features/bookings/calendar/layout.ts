@@ -7,6 +7,7 @@ import {
   WEEKDAY_LABELS,
   type Barber,
   type Booking,
+  type Closure,
   type DayHours,
   type ID,
   type ISODate,
@@ -128,23 +129,32 @@ export function layoutColumn(bookings: Booking[], range: MinuteRange): PlacedBoo
   return placed;
 }
 
+/** Whether a closure covers this date for this barber (whole shop when barberId is absent). */
+function isClosed(date: ISODate, barberId: ID | undefined, closures: readonly Closure[] | undefined): boolean {
+  return (closures ?? []).some(
+    (c) => date >= c.fromDate && date <= c.toDate && (!c.barberId || c.barberId === barberId),
+  );
+}
+
 /** Day view: one column per barber. */
 export function dayColumns(
   date: ISODate,
   barbers: Barber[],
   openingHours: WeeklyHours,
   today: ISODate,
+  closures: readonly Closure[] = [],
 ): { columns: CalendarColumn[]; range: MinuteRange | null } {
   const weekday = weekdayOf(date);
   const shop = openingHours[weekday];
   const shopRange = shop?.open ? toRange(shop) : null;
   const columns = barbers.map((barber): CalendarColumn => {
     const day = barber.hours[weekday];
-    const work = shopRange && day?.open ? intersect(shopRange, toRange(day)) : null;
+    const closed = isClosed(date, barber.id, closures);
+    const work = !closed && shopRange && day?.open ? intersect(shopRange, toRange(day)) : null;
     return {
       key: barber.id,
       label: barber.name,
-      sublabel: day?.open ? `${day.start}–${day.end}` : "Day off",
+      sublabel: closed ? "Closed" : day?.open ? `${day.start}–${day.end}` : "Day off",
       date,
       barberId: barber.id,
       work: work ? [work] : [],
@@ -160,6 +170,7 @@ export function weekColumns(
   openingHours: WeeklyHours,
   barber: Barber | undefined,
   today: ISODate,
+  closures: readonly Closure[] = [],
 ): { columns: CalendarColumn[]; range: MinuteRange | null } {
   const shopRanges: (MinuteRange | null)[] = [];
   const columns = Array.from({ length: 7 }, (_, i): CalendarColumn => {
@@ -168,14 +179,16 @@ export function weekColumns(
     const shop = openingHours[weekday];
     const shopRange = shop?.open ? toRange(shop) : null;
     shopRanges.push(shopRange);
+    const closed = isClosed(date, barber?.id, closures);
     const barberDay = barber?.hours[weekday];
     let work: MinuteRange | null = shopRange;
-    if (barber) work = shopRange && barberDay?.open ? intersect(shopRange, toRange(barberDay)) : null;
+    if (barber) work = !closed && shopRange && barberDay?.open ? intersect(shopRange, toRange(barberDay)) : null;
+    if (closed && !barber) work = null;
     const dayNumber = Number(date.slice(8, 10));
     return {
       key: date,
       label: `${WEEKDAY_LABELS[weekday].slice(0, 3)} ${dayNumber}`,
-      sublabel: !shopRange ? "Closed" : barber && !work ? "Day off" : "",
+      sublabel: closed ? "Closed" : !shopRange ? "Closed" : barber && !work ? "Day off" : "",
       date,
       work: work ? [work] : [],
       isToday: date === today,

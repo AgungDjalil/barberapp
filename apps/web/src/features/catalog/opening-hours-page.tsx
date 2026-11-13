@@ -14,6 +14,7 @@ import { useCurrentUser } from "@/features/auth/use-auth";
 import { showFormError } from "@/lib/form-errors";
 import { dayErrors } from "@/lib/hours";
 import { useOpeningHours, useUpdateOpeningHours } from "./queries";
+import { ClosuresSection } from "./closures-section";
 
 const formSchema = z.object({ days: openingHoursInputSchema });
 type FormValues = z.infer<typeof formSchema>;
@@ -76,6 +77,7 @@ export function OpeningHoursPage() {
       ) : (
         <OpeningHoursForm initial={query.data} canEdit={canEdit} />
       )}
+      <ClosuresSection canEdit={canEdit} />
     </>
   );
 }

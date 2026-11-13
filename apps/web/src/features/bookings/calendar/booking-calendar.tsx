@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { barbersApi, useOpeningHours } from "@/features/catalog/queries";
+import { barbersApi, useClosures, useOpeningHours } from "@/features/catalog/queries";
 import { formatDate } from "@/lib/format";
 import { addDays, minutesToHHmm, shopDateTimeToIso, shopToday, startOfShopWeek, toShopParts } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ export function BookingCalendar({
 }) {
   const barbers = barbersApi.useList();
   const openingHours = useOpeningHours();
+  const closures = useClosures();
   const nowMinute = useNowMinute();
   const mover = useMoveBooking();
   const today = shopToday();
@@ -105,7 +106,7 @@ export function BookingCalendar({
     </div>
   );
 
-  if (barbers.isPending || openingHours.isPending || query.isPending) {
+  if (barbers.isPending || openingHours.isPending || closures.isPending || query.isPending) {
     return (
       <>
         {toolbar}
@@ -113,15 +114,16 @@ export function BookingCalendar({
       </>
     );
   }
-  if (barbers.isError || openingHours.isError || query.isError) {
+  if (barbers.isError || openingHours.isError || closures.isError || query.isError) {
     return (
       <>
         {toolbar}
         <ErrorState
-          error={barbers.error ?? openingHours.error ?? query.error}
+          error={barbers.error ?? openingHours.error ?? closures.error ?? query.error}
           onRetry={() => {
             void barbers.refetch();
             void openingHours.refetch();
+            void closures.refetch();
             void query.refetch();
           }}
         />
@@ -132,8 +134,8 @@ export function BookingCalendar({
   const picked = filters.barberId ? barbers.data.find((b) => b.id === filters.barberId) : undefined;
   const { columns, range } =
     filters.cal === "day"
-      ? dayColumns(filters.date, picked ? [picked] : barbers.data, openingHours.data, today)
-      : weekColumns(monday, openingHours.data, picked, today);
+      ? dayColumns(filters.date, picked ? [picked] : barbers.data, openingHours.data, today, closures.data)
+      : weekColumns(monday, openingHours.data, picked, today, closures.data);
 
   const visible = mover
     .apply(query.data)
