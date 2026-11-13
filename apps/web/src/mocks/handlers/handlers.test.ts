@@ -1,10 +1,10 @@
 /**
  * Smoke test of the mock API through MSW's request pipeline, without a browser.
  */
-import type { Barber, Booking, LoginResponse, StatsOverview } from "@barberbot/shared";
+import type { Barber, Booking, LoginResponse, RevenueStats, StatsOverview } from "@barberbot/shared";
 import { getResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { shopDateTimeToIso, shopToday, addDays, weekdayOf } from "@/lib/time";
+import { shopDateTimeToIso, shopToday, addDays, toShopParts, weekdayOf } from "@/lib/time";
 import { createSeed } from "../seed";
 import { setDb } from "../store";
 import { handlers } from "./index";
@@ -95,6 +95,33 @@ describe("mock API", () => {
     const home = bookings.find((b) => b.address === "Jl. Cempaka Putih No. 4, Bangka");
     expect(home?.visitType).toBe("home");
     expect(home?.location).toBeTruthy();
+  });
+
+  it("returns revenue stats for a date range", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const today = shopToday();
+    const services = (await call("GET", "/api/services", undefined, token)).body as { id: string; priceIdr: number }[];
+    const priceOf = (id: string): number => services.find((s) => s.id === id)?.priceIdr ?? 0;
+    const bookings = ((await call("GET", "/api/bookings", undefined, token)).body as Booking[]).filter((b) => {
+      const d = toShopParts(b.startAt).date;
+      return d >= today && d <= addDays(today, 6);
+    });
+    const res = await call("GET", `/api/stats/revenue?from=${today}&to=${addDays(today, 6)}`, undefined, token);
+    expect(res.status).toBe(200);
+    const stats = res.body as RevenueStats;
+    const completed = bookings.filter((b) => b.status === "completed");
+    const cancelled = bookings.filter((b) => b.status === "cancelled");
+    expect(stats.bookingsCompleted).toBe(completed.length);
+    expect(stats.totalRevenueIdr).toBe(completed.reduce((sum, b) => sum + priceOf(b.serviceId), 0));
+    expect(stats.byBarber.reduce((sum, s) => sum + s.revenueIdr, 0)).toBe(stats.totalRevenueIdr);
+    expect(stats.byService.reduce((sum, s) => sum + s.count, 0)).toBe(completed.length);
+    expect(stats.cancelRate).toBe(completed.length + cancelled.length === 0 ? 0 : cancelled.length / (completed.length + cancelled.length));
+  });
+
+  it("validates the revenue range", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    expect((await call("GET", "/api/stats/revenue", undefined, token)).status).toBe(400);
+    expect((await call("GET", `/api/stats/revenue?from=${addDays(shopToday(), 6)}&to=${shopToday()}`, undefined, token)).status).toBe(400);
   });
 
   it("forbids staff from managing services, but allows FAQ edits", async () => {

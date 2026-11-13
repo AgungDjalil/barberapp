@@ -7,6 +7,7 @@ import {
   type ConversationListItem,
   type ConversationStatus,
   type Message,
+  type RevenueStats,
   type StatsOverview,
 } from "@barberbot/shared";
 import { http } from "msw/http";
@@ -14,6 +15,8 @@ import { addDays, shopToday, startOfShopWeek, toShopParts } from "@/lib/time";
 import type { MockDb } from "../db";
 import { API, authenticate, fail, json, latency, param, readBody } from "../http";
 import { getDb, mutate, newId } from "../store";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isStatus = (value: string): value is ConversationStatus =>
   (CONVERSATION_STATUSES as readonly string[]).includes(value);
@@ -189,6 +192,52 @@ export const conversationHandlers = [
         .map((c) => toListItem(db, c))
         .filter((c): c is ConversationListItem => c !== null)
         .sort((a, b) => (a.lastCustomerMessageAt ?? "").localeCompare(b.lastCustomerMessageAt ?? "")),
+    };
+    return json(stats);
+  }),
+
+  http.get(`${API}/stats/revenue`, async ({ request }) => {
+    await latency();
+    const auth = authenticate(request);
+    if (!auth.ok) return auth.response;
+    const q = new URL(request.url).searchParams;
+    const from = q.get("from") ?? "";
+    const to = q.get("to") ?? "";
+    if (!DATE.test(from) || !DATE.test(to)) {
+      return fail("VALIDATION", "Pick a date range.", {
+        ...(DATE.test(from) ? {} : { from: "Pick a start date." }),
+        ...(DATE.test(to) ? {} : { to: "Pick an end date." }),
+      });
+    }
+    if (from > to) return fail("VALIDATION", "The start date must be on or before the end date.");
+    const db = getDb();
+    const priceOf = (serviceId: string): number => db.services.find((s) => s.id === serviceId)?.priceIdr ?? 0;
+    const inRange = db.bookings.filter((b) => {
+      const d = toShopParts(b.startAt).date;
+      return d >= from && d <= to;
+    });
+    const completed = inRange.filter((b) => b.status === "completed");
+    const cancelled = inRange.filter((b) => b.status === "cancelled");
+    const slice = (key: "barberId" | "serviceId"): { id: string; revenueIdr: number; count: number }[] => {
+      const byId = new Map<string, { id: string; revenueIdr: number; count: number }>();
+      for (const b of completed) {
+        const id = b[key];
+        const entry = byId.get(id) ?? { id, revenueIdr: 0, count: 0 };
+        entry.revenueIdr += priceOf(b.serviceId);
+        entry.count += 1;
+        byId.set(id, entry);
+      }
+      return [...byId.values()].sort((a, b) => b.revenueIdr - a.revenueIdr || a.id.localeCompare(b.id));
+    };
+    const stats: RevenueStats = {
+      from,
+      to,
+      totalRevenueIdr: completed.reduce((sum, b) => sum + priceOf(b.serviceId), 0),
+      bookingsCompleted: completed.length,
+      bookingsCancelled: cancelled.length,
+      cancelRate: completed.length + cancelled.length === 0 ? 0 : cancelled.length / (completed.length + cancelled.length),
+      byBarber: slice("barberId"),
+      byService: slice("serviceId"),
     };
     return json(stats);
   }),

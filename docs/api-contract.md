@@ -79,6 +79,7 @@ Every error response has this body:
 | GET | `/simulator/session` | | `SimulatorSession` | any | The demo customer's conversation, created on first use. Mock and demo only. |
 | POST | `/simulator/messages` | `SimulatorMessageInput` | `SimulatorSendResponse` (201) | any | Sends a message as the customer and returns the bot's replies. No replies while the chat is with a human. A closed chat reopens with the bot. Bookings the bot makes start as `pending`. Asks for the address and creates a home booking when the customer requests a home service. Mock and demo only. |
 | GET | `/stats/overview` | | `StatsOverview` | any | |
+| GET | `/stats/revenue` | `?from&to` | `RevenueStats` | any | Revenue counts completed bookings at the service's current price. |
 
 ## Booking rules
 
@@ -100,3 +101,4 @@ A booking may be a home visit: optional `visitType: "home"`, `address` and `loca
 - `bookingsThisWeek`: the same count for Monday to Sunday of the current shop week.
 - `handoffRate`: of the conversations started in the last 7 days, the share that reached a human.
 - `waitingForHuman`: conversations with status `human`, longest waiting first.
+- `revenue`: completed bookings starting in the range, priced at the service's current `priceIdr`. `cancelRate = cancelled / (completed + cancelled)` among bookings starting in the range; 0 when there are neither.

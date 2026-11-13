@@ -123,3 +123,31 @@ export interface StatsOverview {
   handoffRate: number;
   waitingForHuman: ConversationListItem[];
 }
+
+// ---- revenue stats ----
+export interface RevenueQuery {
+  /** Inclusive start date in shop time. */
+  from: ISODate;
+  /** Inclusive end date in shop time. */
+  to: ISODate;
+}
+
+/** One barber's or service's share of the revenue. */
+export interface RevenueSlice {
+  id: ID;
+  revenueIdr: number;
+  count: number;
+}
+
+export interface RevenueStats {
+  from: ISODate;
+  to: ISODate;
+  /** Completed bookings only, priced at the service's current priceIdr. */
+  totalRevenueIdr: number;
+  bookingsCompleted: number;
+  bookingsCancelled: number;
+  /** cancelled / (completed + cancelled) among bookings starting in the range; 0 when there are neither. */
+  cancelRate: number;
+  byBarber: RevenueSlice[];
+  byService: RevenueSlice[];
+}

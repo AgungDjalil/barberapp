@@ -1,5 +1,5 @@
 /** One place for every TanStack Query key, so invalidation stays consistent. */
-import type { BookingQuery, ConversationQuery, CustomerQuery, ID } from "@barberbot/shared";
+import type { BookingQuery, ConversationQuery, CustomerQuery, ID, RevenueQuery } from "@barberbot/shared";
 
 export const queryKeys = {
   services: ["services"] as const,
@@ -16,4 +16,5 @@ export const queryKeys = {
   conversation: (id: ID) => ["conversation", id] as const,
   messages: (id: ID) => ["messages", id] as const,
   stats: ["stats"] as const,
+  revenue: (query: RevenueQuery) => ["revenue", query] as const,
 };

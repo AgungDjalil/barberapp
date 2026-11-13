@@ -27,6 +27,8 @@ import type {
   LoginResponse,
   Message,
   OpeningHoursInput,
+  RevenueQuery,
+  RevenueStats,
   Service,
   ServiceInput,
   SimulatorSendResponse,
@@ -187,6 +189,7 @@ export const api = {
   },
   stats: {
     overview: () => get<StatsOverview>("/stats/overview"),
+    revenue: (query: RevenueQuery) => get<RevenueStats>("/stats/revenue", { ...query }),
   },
 } as const;
 
