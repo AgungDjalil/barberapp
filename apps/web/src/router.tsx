@@ -28,6 +28,7 @@ export const router = createBrowserRouter(
           lazy: () => import("@/features/conversations/conversations-page").then((m) => ({ Component: m.ConversationsPage })),
         },
         { path: "bookings", lazy: () => import("@/features/bookings/bookings-page").then((m) => ({ Component: m.BookingsPage })) },
+        { path: "routes", lazy: () => import("@/features/routes/routes-page").then((m) => ({ Component: m.RoutesPage })) },
         { path: "customers", lazy: () => import("@/features/customers/customers-page").then((m) => ({ Component: m.CustomersPage })) },
         {
           path: "customers/:id",
