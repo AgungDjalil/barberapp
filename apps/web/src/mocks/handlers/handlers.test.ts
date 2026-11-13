@@ -131,6 +131,17 @@ describe("mock API", () => {
     expect(db.closures[0]?.barberId).toBeUndefined(); // whole shop
   });
 
+  it("does not seed bookings on a closure day", () => {
+    const db = createSeed(new Date());
+    const closed = new Set(db.closures.flatMap((c) => {
+      const days: string[] = [];
+      for (let d = c.fromDate; d <= c.toDate; d = addDays(d, 1)) days.push(d);
+      return days;
+    }));
+    const bad = db.bookings.filter((b) => closed.has(toShopParts(b.startAt).date));
+    expect(bad).toEqual([]);
+  });
+
   it("manages closures", async () => {
     const admin = await login("admin@barberbot.demo", "admin123");
     const staff = await login("staff@barberbot.demo", "staff123");

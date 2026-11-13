@@ -172,6 +172,16 @@ export function createSeed(now: Date = new Date()): MockDb {
   };
 
   // ---- bookings: ~2 per day over this week and next, plus extra today ----
+  // The demo closure comes first, so no booking is seeded on a closed day.
+  const closures: Closure[] = [
+    {
+      id: "cls_renovation",
+      fromDate: addDays(monday, 10),
+      toDate: addDays(monday, 10),
+      reason: "Shop renovation",
+      createdAt: minutesAgo(now, 60),
+    },
+  ];
   const bookings: Booking[] = [];
   let bookingNo = 0;
   const addBooking = (date: string): void => {
@@ -184,7 +194,7 @@ export function createSeed(now: Date = new Date()): MockDb {
       const [eh = 18] = day.end.split(":").map(Number);
       const startMinutes = (h + Math.floor(rand() * Math.max(1, eh - h - 1))) * 60 + pick([0, 15, 30, 45]);
       const startAt = shopDateTimeToIso(date, startMinutes);
-      const err = checkSlot(startAt, { service, barber, openingHours, bookings, now, allowPast: true });
+      const err = checkSlot(startAt, { service, barber, openingHours, bookings, closures, now, allowPast: true });
       if (err) continue;
       const endAt = addMinutes(startAt, service.durationMinutes);
       const past = Date.parse(endAt) < now.getTime();
@@ -236,7 +246,7 @@ export function createSeed(now: Date = new Date()): MockDb {
       const [eh = 18] = day.end.split(":").map(Number);
       const startMinutes = (h + Math.floor(rand() * Math.max(1, eh - h - 1))) * 60 + pick([0, 15, 30, 45]);
       const startAt = shopDateTimeToIso(date, startMinutes);
-      const err = checkSlot(startAt, { service, barber, openingHours, bookings, now, allowPast: true });
+      const err = checkSlot(startAt, { service, barber, openingHours, bookings, closures, now, allowPast: true });
       if (err) continue;
       const endAt = addMinutes(startAt, service.durationMinutes);
       const past = Date.parse(endAt) < now.getTime();
@@ -264,17 +274,6 @@ export function createSeed(now: Date = new Date()): MockDb {
   addHomeBooking(addDays(monday, 3));
   addHomeBooking(addDays(monday, 8));
   bookings.sort((a, b) => a.startAt.localeCompare(b.startAt));
-
-  // ---- a demo closure next week, so the Opening hours page and calendar have one ----
-  const closures: Closure[] = [
-    {
-      id: "cls_renovation",
-      fromDate: addDays(monday, 10),
-      toDate: addDays(monday, 10),
-      reason: "Shop renovation",
-      createdAt: minutesAgo(now, 60),
-    },
-  ];
 
   // ---- conversations ----
   const conversations: Conversation[] = [];
