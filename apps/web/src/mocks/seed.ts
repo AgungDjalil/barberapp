@@ -20,6 +20,7 @@ import type {
 import { addDays, addMinutes, shopDateTimeToIso, shopToday, startOfShopWeek, weekdayOf } from "@/lib/time";
 import type { MockDb, MockUser } from "./db";
 import { DEMO_CREDENTIALS } from "./demo-credentials";
+import { geocode } from "./geocode";
 import { checkSlot } from "./rules";
 
 function mulberry32(seed: number): () => number {
@@ -213,6 +214,54 @@ export function createSeed(now: Date = new Date()): MockDb {
       addBooking(date);
     }
   }
+  bookings.sort((a, b) => a.startAt.localeCompare(b.startAt));
+
+  // ---- home visits: a few this week and next, so the Routes page has data ----
+  const HOME_ADDRESSES = [
+    "Jl. Melati XII No. 8, Bangka",
+    "Jl. Kenanga Raya No. 21, Bangka",
+    "Jl. Cempaka Putih No. 4, Mampang",
+    "Jl. Bangka IX No. 15, Bangka",
+  ];
+  const addHomeBooking = (date: string): void => {
+    const address = HOME_ADDRESSES[bookingNo % HOME_ADDRESSES.length] ?? "Jl. Bangka IX No. 15, Bangka";
+    const location = geocode(address);
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const barber = pick(barbers);
+      const day = barber.hours[weekdayOf(date)];
+      if (!day?.open) continue;
+      const service = pick(services);
+      const [h = 10] = day.start.split(":").map(Number);
+      const [eh = 18] = day.end.split(":").map(Number);
+      const startMinutes = (h + Math.floor(rand() * Math.max(1, eh - h - 1))) * 60 + pick([0, 15, 30, 45]);
+      const startAt = shopDateTimeToIso(date, startMinutes);
+      const err = checkSlot(startAt, { service, barber, openingHours, bookings, now, allowPast: true });
+      if (err) continue;
+      const endAt = addMinutes(startAt, service.durationMinutes);
+      const past = Date.parse(endAt) < now.getTime();
+      const r = rand();
+      const status: BookingStatus = past ? "completed" : r < 0.7 ? "confirmed" : "pending";
+      bookingNo += 1;
+      bookings.push({
+        id: `bkg_${String(bookingNo).padStart(3, "0")}`,
+        customerId: pick(customers).id,
+        serviceId: service.id,
+        barberId: barber.id,
+        startAt,
+        endAt,
+        status,
+        createdAt: minutesAgo(new Date(Math.min(Date.parse(startAt), now.getTime())), Math.floor(rand() * 2 * 24 * 60) + 60),
+        visitType: "home",
+        address,
+        location,
+      });
+      return;
+    }
+  };
+  addHomeBooking(today);
+  addHomeBooking(addDays(monday, 2));
+  addHomeBooking(addDays(monday, 3));
+  addHomeBooking(addDays(monday, 8));
   bookings.sort((a, b) => a.startAt.localeCompare(b.startAt));
 
   // ---- conversations ----

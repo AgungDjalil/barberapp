@@ -66,6 +66,37 @@ describe("mock API", () => {
     expect(stats.waitingForHuman).toHaveLength(2);
   });
 
+  it("seeds home service bookings near the shop", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const all = (await call("GET", "/api/bookings", undefined, token)).body as Booking[];
+    const homes = all.filter((b) => b.visitType === "home");
+    expect(homes.length).toBeGreaterThanOrEqual(3);
+    expect(homes.every((b) => b.address && b.location && b.location.lat < -6 && b.location.lng > 106)).toBe(true);
+  });
+
+  it("books a home visit through the simulator", async () => {
+    const token = await login("admin@barberbot.demo", "admin123");
+    const send = async (text: string) => {
+      const res = await call("POST", "/api/simulator/messages", { text }, token);
+      return (res.body as { replies: { text: string }[] }).replies.map((r) => r.text).join(" ");
+    };
+    await send("Book a haircut at my place tomorrow");
+    const offerText = await send("Jl. Cempaka Putih No. 4, Bangka");
+    const offered = /(\d{1,2}:\d{2})/.exec(offerText)?.[1];
+    if (!offered) throw new Error(`No offered time in the bot reply: ${offerText}`);
+    const before = ((await call("GET", "/api/bookings?status=pending", undefined, token)).body as Booking[]).length;
+
+    const confirmText = await send(offered);
+    expect(confirmText).toMatch(/confirm|Konfirmasi/);
+    await send("yes");
+
+    const bookings = (await call("GET", "/api/bookings?status=pending", undefined, token)).body as Booking[];
+    expect(bookings.length).toBe(before + 1);
+    const home = bookings.find((b) => b.address === "Jl. Cempaka Putih No. 4, Bangka");
+    expect(home?.visitType).toBe("home");
+    expect(home?.location).toBeTruthy();
+  });
+
   it("forbids staff from managing services, but allows FAQ edits", async () => {
     const token = await login("staff@barberbot.demo", "staff123");
     const service = await call(
