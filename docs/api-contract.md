@@ -69,6 +69,9 @@ Every error response has this body:
 | PATCH | `/bookings/:id` | `Partial<BookingInput>` | `Booking` | any | Only for `pending` and `confirmed` bookings. Same rules as create. |
 | POST | `/bookings/:id/status` | `{ status }` | `Booking` | any | See Booking rules for allowed changes |
 | GET | `/availability` | `?serviceId&date&barberId&excludeBookingId` | `AvailabilityResponse` | any | Free start times. If `barberId` is omitted, covers every barber. |
+| GET | `/closures` | | `Closure[]` | any | Special closed days, whole shop or one barber. |
+| POST | `/closures` | `ClosureInput` | `Closure` (201) | admin | Whole-shop when `barberId` is absent. |
+| DELETE | `/closures/:id` | | 204 | admin | |
 | GET | `/conversations` | `?status&search` | `ConversationListItem[]` | any | Newest activity first. Search matches name, phone and message text. |
 | GET | `/conversations/:id` | | `ConversationListItem` | any | |
 | POST | `/conversations/:id/takeover` | | `Conversation` | any | Status `bot` → `human`. 409 if the conversation is closed. |

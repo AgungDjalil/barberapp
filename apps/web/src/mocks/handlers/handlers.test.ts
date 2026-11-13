@@ -131,6 +131,21 @@ describe("mock API", () => {
     expect(db.closures[0]?.barberId).toBeUndefined(); // whole shop
   });
 
+  it("manages closures", async () => {
+    const admin = await login("admin@barberbot.demo", "admin123");
+    const staff = await login("staff@barberbot.demo", "staff123");
+    const created = await call("POST", "/api/closures", { fromDate: "2030-06-01", toDate: "2030-06-02", reason: "Holiday" }, admin);
+    expect(created.status).toBe(201);
+    const createdId = (created.body as { id: string }).id;
+    expect(createdId).toMatch(/^cls_/);
+    expect((await call("POST", "/api/closures", { fromDate: "2030-06-01", toDate: "2030-06-02" }, staff)).status).toBe(403);
+    expect((await call("POST", "/api/closures", { fromDate: "2030-06-02", toDate: "2030-06-01" }, admin)).status).toBe(400);
+    const list = (await call("GET", "/api/closures", undefined, admin)).body as { id: string }[];
+    expect(list.some((c) => c.id === createdId)).toBe(true);
+    expect((await call("DELETE", `/api/closures/${createdId}`, undefined, admin)).status).toBe(204);
+    expect((await call("DELETE", "/api/closures/cls_none", undefined, admin)).status).toBe(404);
+  });
+
   it("forbids staff from managing services, but allows FAQ edits", async () => {
     const token = await login("staff@barberbot.demo", "staff123");
     const service = await call(

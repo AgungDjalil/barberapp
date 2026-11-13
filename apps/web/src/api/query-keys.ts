@@ -6,6 +6,7 @@ export const queryKeys = {
   barbers: ["barbers"] as const,
   faq: ["faq"] as const,
   openingHours: ["opening-hours"] as const,
+  closures: ["closures"] as const,
   customers: (query: CustomerQuery = {}) => ["customers", query] as const,
   customersAll: ["customers"] as const,
   customer: (id: ID) => ["customer", id] as const,
