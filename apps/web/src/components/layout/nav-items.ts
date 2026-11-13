@@ -7,6 +7,7 @@ import {
   Scissors,
   Smartphone,
   Users,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,6 +25,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
       { to: "/", label: "Home", icon: LayoutDashboard, end: true },
       { to: "/conversations", label: "Conversations", icon: MessagesSquare },
       { to: "/bookings", label: "Bookings", icon: CalendarDays },
+      { to: "/customers", label: "Customers", icon: UsersRound },
     ],
   },
   {
