@@ -11,12 +11,12 @@ export interface BuildAppOptions {
 export async function buildApp(
   _opts: BuildAppOptions = {},
 ): Promise<FastifyInstance> {
-  const app = fastify({ logger: false });
+  const app = fastify({ logger: process.env.NODE_ENV !== "test" });
 
   await app.register(healthRoutes, { prefix: "/api/health" });
 
   app.setNotFoundHandler((_request, reply) => {
-    void reply.code(404).send({ message: "Not Found" });
+    void reply.code(404).send({ code: "NOT_FOUND", message: "Route not found" });
   });
 
   app.setErrorHandler((error, request, reply) => {

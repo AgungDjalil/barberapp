@@ -25,4 +25,15 @@ describe("buildApp", () => {
       message: "The shop is closed that day",
     });
   });
+
+  it("returns a contract 404 for unknown routes", async () => {
+    const app = await buildApp();
+    const res = await app.inject({ method: "GET", url: "/api/nope" });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toStrictEqual({
+      code: "NOT_FOUND",
+      message: "Route not found",
+    });
+  });
 });
