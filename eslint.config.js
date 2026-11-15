@@ -31,7 +31,11 @@ export default tseslint.config(
     rules: { "react-refresh/only-export-components": "off", "@typescript-eslint/array-type": "off" },
   },
   {
-    files: ["**/vite.config.ts", "eslint.config.js"],
+    files: ["apps/api/**/*.ts"],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    files: ["**/vite.config.ts", "eslint.config.js", "apps/api/vitest.config.ts"],
     languageOptions: { globals: { ...globals.node } },
   },
 );

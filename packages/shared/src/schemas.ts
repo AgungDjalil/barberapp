@@ -8,7 +8,7 @@ import {
   CONVERSATION_STATUSES,
   SLOT_STEP_MINUTES,
   WEEKDAYS,
-} from "./domain";
+} from "./domain.js";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 

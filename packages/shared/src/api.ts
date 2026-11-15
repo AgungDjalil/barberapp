@@ -15,7 +15,7 @@ import type {
   ISODateTime,
   Message,
   User,
-} from "./domain";
+} from "./domain.js";
 
 export const API_ERROR_CODES = [
   "VALIDATION", // 400

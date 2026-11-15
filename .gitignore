@@ -4,3 +4,4 @@ dist
 .env.local
 coverage
 .DS_Store
+apps/api/data/

@@ -1,3 +1,3 @@
-export * from "./domain";
-export * from "./schemas";
-export * from "./api";
+export * from "./domain.js";
+export * from "./schemas.js";
+export * from "./api.js";

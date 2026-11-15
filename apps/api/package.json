@@ -1,0 +1,25 @@
+{
+  "name": "@barberbot/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@barberbot/shared": "*",
+    "better-sqlite3": "^12.1.0",
+    "drizzle-orm": "^0.43.1",
+    "fastify": "^5.3.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.19.2",
+    "tsx": "^4.19.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

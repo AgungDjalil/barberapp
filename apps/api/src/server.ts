@@ -1,0 +1,40 @@
+import type { ApiErrorCode } from "@barberbot/shared";
+import fastify from "fastify";
+import type { FastifyInstance } from "fastify";
+import { ApiError, HTTP_STATUS } from "./errors.js";
+import healthRoutes from "./routes/health.js";
+
+export interface BuildAppOptions {
+  dbPath?: string;
+}
+
+export async function buildApp(
+  _opts: BuildAppOptions = {},
+): Promise<FastifyInstance> {
+  const app = fastify({ logger: false });
+
+  await app.register(healthRoutes, { prefix: "/api/health" });
+
+  app.setNotFoundHandler((_request, reply) => {
+    void reply.code(404).send({ message: "Not Found" });
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApiError) {
+      const body: { code: ApiErrorCode; message: string; fieldErrors?: Record<string, string> } = {
+        code: error.code,
+        message: error.message,
+      };
+      if (error.fieldErrors !== undefined) {
+        body.fieldErrors = error.fieldErrors;
+      }
+      void reply.code(HTTP_STATUS[error.code]).send(body);
+      return;
+    }
+
+    app.log.error({ method: request.method, url: request.url, error });
+    void reply.code(500).send({ message: "Internal server error" });
+  });
+
+  return app;
+}
