@@ -3,15 +3,22 @@ import fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import { ApiError, HTTP_STATUS } from "./errors.js";
 import healthRoutes from "./routes/health.js";
+import { loadConfig } from "./config.js";
+import { createDb } from "./db/db.js";
+import { seed } from "./db/seed.js";
 
 export interface BuildAppOptions {
   dbPath?: string;
 }
 
 export async function buildApp(
-  _opts: BuildAppOptions = {},
+  opts: BuildAppOptions = {},
 ): Promise<FastifyInstance> {
   const app = fastify({ logger: process.env.NODE_ENV !== "test" });
+  const dbPath = opts.dbPath ?? loadConfig().dbPath;
+  const { db } = createDb(dbPath);
+  app.decorate("db", db);
+  await seed(db);
 
   await app.register(healthRoutes, { prefix: "/api/health" });
 
