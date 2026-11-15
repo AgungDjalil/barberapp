@@ -51,6 +51,23 @@ describe("auth routes", () => {
     expect(res.json()).toMatchObject({ code: "UNAUTHORIZED" });
   });
 
+  it("POST /api/auth/login rejects invalid JSON with 400 and contract body", async () => {
+    const app = await buildApp({ dbPath });
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      headers: { "content-type": "application/json" },
+      payload: "{not json",
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toStrictEqual({
+      code: "VALIDATION",
+      message: "The request body is not valid JSON",
+    });
+  });
+
   it("POST /api/auth/login rejects malformed body with 400 and fieldErrors", async () => {
     const app = await buildApp({ dbPath });
 

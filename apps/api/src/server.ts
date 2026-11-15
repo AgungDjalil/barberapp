@@ -39,6 +39,17 @@ export async function buildApp(
       return;
     }
 
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      (error as { statusCode?: number }).statusCode === 400
+    ) {
+      void reply
+        .code(400)
+        .send({ code: "VALIDATION", message: "The request body is not valid JSON" });
+      return;
+    }
+
     app.log.error({ method: request.method, url: request.url, error });
     void reply.code(500).send({ message: "Internal server error" });
   });
