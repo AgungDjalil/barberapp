@@ -6,6 +6,8 @@ import healthRoutes from "./routes/health.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/db.js";
 import { seed } from "./db/seed.js";
+import authRoutes from "./routes/auth.js";
+import "./types.js";
 
 export interface BuildAppOptions {
   dbPath?: string;
@@ -19,8 +21,6 @@ export async function buildApp(
   const { db } = createDb(dbPath);
   app.decorate("db", db);
   await seed(db);
-
-  await app.register(healthRoutes, { prefix: "/api/health" });
 
   app.setNotFoundHandler((_request, reply) => {
     void reply.code(404).send({ code: "NOT_FOUND", message: "Route not found" });
@@ -42,6 +42,9 @@ export async function buildApp(
     app.log.error({ method: request.method, url: request.url, error });
     void reply.code(500).send({ message: "Internal server error" });
   });
+
+  await app.register(healthRoutes, { prefix: "/api/health" });
+  await app.register(authRoutes, { prefix: "/api/auth" });
 
   return app;
 }
