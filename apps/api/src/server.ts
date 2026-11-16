@@ -10,6 +10,7 @@ import authRoutes from "./routes/auth.js";
 import servicesRoutes from "./routes/services.js";
 import barbersRoutes from "./routes/barbers.js";
 import faqRoutes from "./routes/faq.js";
+import openingHoursRoutes from "./routes/opening-hours.js";
 import "./types.js";
 
 export interface BuildAppOptions {
@@ -62,6 +63,7 @@ export async function buildApp(
   await app.register(servicesRoutes, { prefix: "/api/services" });
   await app.register(barbersRoutes, { prefix: "/api/barbers" });
   await app.register(faqRoutes, { prefix: "/api/faq" });
+  await app.register(openingHoursRoutes, { prefix: "/api/opening-hours" });
 
   return app;
 }
