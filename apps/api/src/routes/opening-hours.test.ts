@@ -2,22 +2,39 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import fs from "node:fs";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../server.js";
 import type { OpeningHoursInput, WeeklyHours } from "@barberbot/shared";
 
 describe("opening hours routes", () => {
   let dbPath: string;
+  const apps: FastifyInstance[] = [];
 
   beforeEach(() => {
     dbPath = path.join(tmpdir(), `barberbot-opening-hours-test-${Date.now()}.db`);
   });
 
-  afterEach(() => {
-    fs.rmSync(dbPath, { force: true });
+  afterEach(async () => {
+    for (const app of apps) {
+      await app.close();
+    }
+    apps.length = 0;
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(dbPath + suffix, { force: true });
+    }
   });
 
-  async function login(email: string, password: string): Promise<string> {
+  async function makeApp(): Promise<FastifyInstance> {
     const app = await buildApp({ dbPath });
+    apps.push(app);
+    return app;
+  }
+
+  async function login(
+    app: FastifyInstance,
+    email: string,
+    password: string,
+  ): Promise<string> {
     const res = await app.inject({
       method: "POST",
       url: "/api/auth/login",
@@ -48,8 +65,8 @@ describe("opening hours routes", () => {
   ];
 
   it("GET /api/opening-hours returns 7 seeded rows for any authenticated role", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
 
     const res = await app.inject({
       method: "GET",
@@ -64,8 +81,8 @@ describe("opening hours routes", () => {
   });
 
   it("PUT /api/opening-hours rejects staff with 403 FORBIDDEN", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
 
     const res = await app.inject({
       method: "PUT",
@@ -79,8 +96,8 @@ describe("opening hours routes", () => {
   });
 
   it("PUT /api/opening-hours replaces hours as admin and echoes the new rows", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "PUT",
@@ -105,8 +122,8 @@ describe("opening hours routes", () => {
   });
 
   it("PUT /api/opening-hours rejects start after end with fieldErrors['2.end']", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const badHours: OpeningHoursInput = customHours.map((d, i) =>
       i === 2 ? { ...d, start: "18:00", end: "08:00" } : d,

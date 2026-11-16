@@ -81,7 +81,7 @@ export default async function barbersRoutes(
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
-      hours: hoursMap.get(row.id) ?? [],
+      hours: ensureWeeklyHours(hoursMap.get(row.id) ?? []),
     }));
   });
 
@@ -156,28 +156,29 @@ export default async function barbersRoutes(
       }
 
       const input: Partial<BarberInput> = parse.data;
-      if (input.name !== undefined) {
-        await app.db
-          .update(barbers)
-          .set({ name: input.name })
-          .where(eq(barbers.id, id));
-      }
-
       const hours = input.hours;
-      if (hours !== undefined) {
+      if (input.name !== undefined || hours !== undefined) {
         app.db.transaction((tx) => {
-          tx.delete(barberHours).where(eq(barberHours.barberId, id)).run();
-          tx.insert(barberHours)
-            .values(
-              hours.map((day) => ({
-                barberId: id,
-                weekday: day.weekday,
-                open: day.open,
-                start: day.start,
-                end: day.end,
-              })),
-            )
-            .run();
+          if (input.name !== undefined) {
+            tx.update(barbers)
+              .set({ name: input.name })
+              .where(eq(barbers.id, id))
+              .run();
+          }
+          if (hours !== undefined) {
+            tx.delete(barberHours).where(eq(barberHours.barberId, id)).run();
+            tx.insert(barberHours)
+              .values(
+                hours.map((day) => ({
+                  barberId: id,
+                  weekday: day.weekday,
+                  open: day.open,
+                  start: day.start,
+                  end: day.end,
+                })),
+              )
+              .run();
+          }
         });
       }
 
@@ -218,7 +219,7 @@ export default async function barbersRoutes(
         .where(
           and(
             eq(bookings.barberId, id),
-            gt(bookings.startAt, new Date().toISOString()),
+            gt(bookings.endAt, new Date().toISOString()),
             inArray(bookings.status, ["pending", "confirmed"]),
           ),
         )

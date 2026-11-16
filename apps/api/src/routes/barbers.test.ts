@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../server.js";
 import { barbers, barberHours, bookings, customers, services } from "../db/schema.js";
 import { newId } from "../db/ids.js";
@@ -10,17 +11,33 @@ import type { BarberInput } from "@barberbot/shared";
 
 describe("barbers routes", () => {
   let dbPath: string;
+  const apps: FastifyInstance[] = [];
 
   beforeEach(() => {
     dbPath = path.join(tmpdir(), `barberbot-barbers-test-${Date.now()}.db`);
   });
 
-  afterEach(() => {
-    fs.rmSync(dbPath, { force: true });
+  afterEach(async () => {
+    for (const app of apps) {
+      await app.close();
+    }
+    apps.length = 0;
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(dbPath + suffix, { force: true });
+    }
   });
 
-  async function login(email: string, password: string): Promise<string> {
+  async function makeApp(): Promise<FastifyInstance> {
     const app = await buildApp({ dbPath });
+    apps.push(app);
+    return app;
+  }
+
+  async function login(
+    app: FastifyInstance,
+    email: string,
+    password: string,
+  ): Promise<string> {
     const res = await app.inject({
       method: "POST",
       url: "/api/auth/login",
@@ -41,8 +58,8 @@ describe("barbers routes", () => {
   ];
 
   it("POST /api/barbers rejects staff with 403 FORBIDDEN", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
 
     const res = await app.inject({
       method: "POST",
@@ -56,8 +73,8 @@ describe("barbers routes", () => {
   });
 
   it("POST /api/barbers creates a barber as admin and echoes the row with 7-day hours", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const payload: BarberInput = { name: "Tony", hours: validHours };
 
@@ -83,8 +100,8 @@ describe("barbers routes", () => {
   });
 
   it("POST /api/barbers rejects 6-entry hours with fieldErrors keyed hours", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "POST",
@@ -104,8 +121,8 @@ describe("barbers routes", () => {
   });
 
   it("POST /api/barbers rejects bad time value on day 0 with fieldErrors hours.0.start", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const badHours: BarberInput["hours"] = validHours.map((d) =>
       d.weekday === 0 ? { ...d, start: "25:00" } : d,
@@ -126,8 +143,8 @@ describe("barbers routes", () => {
   });
 
   it("POST /api/barbers rejects all-closed hours", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const closedHours: BarberInput["hours"] = validHours.map((d) => ({
       ...d,
@@ -149,9 +166,9 @@ describe("barbers routes", () => {
   });
 
   it("GET /api/barbers lists barbers sorted by name with hours for any authenticated role", async () => {
-    const app = await buildApp({ dbPath });
-    const adminToken = await login("admin@barberbot.demo", "admin123");
-    const staffToken = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const adminToken = await login(app, "admin@barberbot.demo", "admin123");
+    const staffToken = await login(app, "staff@barberbot.demo", "staff123");
 
     const zara = await app.inject({
       method: "POST",
@@ -190,9 +207,38 @@ describe("barbers routes", () => {
     }
   });
 
+  it("GET /api/barbers returns 7 default closed days for a barber with no hours rows", async () => {
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
+
+    const id = newId("brb");
+    await app.db.insert(barbers).values({ id, name: "NoHours" });
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/barbers",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      id: string;
+      name: string;
+      hours: { weekday: number; open: boolean; start: string; end: string }[];
+    }[];
+    const found = body.find((b) => b.name === "NoHours");
+    expect(found).toBeDefined();
+    expect(found?.hours).toHaveLength(7);
+    expect(
+      found?.hours.every(
+        (d) => !d.open && d.start === "09:00" && d.end === "17:00",
+      ),
+    ).toBe(true);
+  });
+
   it("PATCH /api/barbers/:id name only keeps hours intact", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -227,8 +273,8 @@ describe("barbers routes", () => {
   });
 
   it("PATCH /api/barbers/:id replaces hours when provided", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -260,8 +306,8 @@ describe("barbers routes", () => {
   });
 
   it("PATCH /api/barbers/:id returns unchanged resource on empty body", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -289,8 +335,8 @@ describe("barbers routes", () => {
   });
 
   it("DELETE /api/barbers/:id returns 404 for missing barber", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "DELETE",
@@ -303,8 +349,8 @@ describe("barbers routes", () => {
   });
 
   it("DELETE /api/barbers/:id returns 409 when barber has upcoming pending booking", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -360,9 +406,73 @@ describe("barbers routes", () => {
     });
   });
 
+  it("DELETE /api/barbers/:id returns 409 when barber has an ongoing confirmed booking", async () => {
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
+
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/barbers",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { name: "Busy Barber", hours: validHours },
+    });
+    const barberId = (created.json() as { id: string }).id;
+
+    const customerId = newId("cust");
+    await app.db.insert(customers).values({
+      id: customerId,
+      name: "Test Customer",
+      phone: "+6281234567890",
+      createdAt: new Date().toISOString(),
+    });
+
+    const serviceId = newId("svc");
+    await app.db.insert(services).values({
+      id: serviceId,
+      name: "Test Cut",
+      durationMinutes: 30,
+      priceIdr: 50_000,
+      active: true,
+    });
+
+    const now = new Date();
+    const start = new Date(now.getTime() - 15 * 60 * 1000);
+    const end = new Date(now.getTime() + 15 * 60 * 1000);
+
+    await app.db.insert(bookings).values({
+      id: newId("book"),
+      customerId,
+      serviceId,
+      barberId,
+      startAt: start.toISOString(),
+      endAt: end.toISOString(),
+      status: "confirmed",
+      createdAt: start.toISOString(),
+    });
+
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/api/barbers/${barberId}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      code: "CONFLICT",
+      message: "This barber still has upcoming bookings.",
+    });
+
+    const remaining = app.db
+      .select()
+      .from(barbers)
+      .where(eq(barbers.id, barberId))
+      .get();
+    expect(remaining).toBeDefined();
+  });
+
   it("DELETE /api/barbers/:id succeeds when barber only has past completed booking", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -430,8 +540,8 @@ describe("barbers routes", () => {
   });
 
   it("DELETE /api/barbers/:id removes a barber with no bookings", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",

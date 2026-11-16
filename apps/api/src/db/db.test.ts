@@ -9,7 +9,7 @@ import { verifyPassword } from "../auth/password.js";
 
 describe("db", () => {
   const dbPath = path.join(tmpdir(), `barberbot-db-test-${Date.now()}.db`);
-  const { db } = createDb(dbPath);
+  const { db, sqlite } = createDb(dbPath);
 
   it("seeds demo users with verifiable passwords and is idempotent", async () => {
     await seed(db);
@@ -39,7 +39,10 @@ describe("db", () => {
     expect(db.select().from(users).all()).toHaveLength(2);
   });
 
-  afterAll(() => {
-    fs.rmSync(dbPath, { force: true });
+  afterAll(async () => {
+    sqlite.close();
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(dbPath + suffix, { force: true });
+    }
   });
 });

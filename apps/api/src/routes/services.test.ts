@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../server.js";
 import { services, bookings, customers, barbers } from "../db/schema.js";
 import { newId } from "../db/ids.js";
@@ -10,17 +11,33 @@ import type { ServiceInput } from "@barberbot/shared";
 
 describe("services routes", () => {
   let dbPath: string;
+  const apps: FastifyInstance[] = [];
 
   beforeEach(() => {
     dbPath = path.join(tmpdir(), `barberbot-services-test-${Date.now()}.db`);
   });
 
-  afterEach(() => {
-    fs.rmSync(dbPath, { force: true });
+  afterEach(async () => {
+    for (const app of apps) {
+      await app.close();
+    }
+    apps.length = 0;
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(dbPath + suffix, { force: true });
+    }
   });
 
-  async function login(email: string, password: string): Promise<string> {
+  async function makeApp(): Promise<FastifyInstance> {
     const app = await buildApp({ dbPath });
+    apps.push(app);
+    return app;
+  }
+
+  async function login(
+    app: FastifyInstance,
+    email: string,
+    password: string,
+  ): Promise<string> {
     const res = await app.inject({
       method: "POST",
       url: "/api/auth/login",
@@ -31,8 +48,8 @@ describe("services routes", () => {
   }
 
   it("POST /api/services rejects staff with 403 FORBIDDEN", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
 
     const res = await app.inject({
       method: "POST",
@@ -51,8 +68,8 @@ describe("services routes", () => {
   });
 
   it("POST /api/services creates a service as admin and echoes the row", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const payload: ServiceInput = {
       name: "Premium Cut",
@@ -82,8 +99,8 @@ describe("services routes", () => {
   });
 
   it("POST /api/services validates durationMinutes step", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "POST",
@@ -105,8 +122,8 @@ describe("services routes", () => {
   });
 
   it("GET /api/services includes inactive services sorted by name", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -155,8 +172,8 @@ describe("services routes", () => {
   });
 
   it("PATCH /api/services/:id updates one field only", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -198,8 +215,8 @@ describe("services routes", () => {
   });
 
   it("DELETE /api/services/:id removes an unused service", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",
@@ -239,8 +256,8 @@ describe("services routes", () => {
   });
 
   it("DELETE /api/services/:id returns 404 for missing service", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "DELETE",
@@ -253,8 +270,8 @@ describe("services routes", () => {
   });
 
   it("DELETE /api/services/:id returns 409 when service is referenced by bookings", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const created = await app.inject({
       method: "POST",

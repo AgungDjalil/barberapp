@@ -16,15 +16,30 @@ import "./types.js";
 
 export interface BuildAppOptions {
   dbPath?: string;
+  bodyLimit?: number;
 }
 
 export async function buildApp(
   opts: BuildAppOptions = {},
 ): Promise<FastifyInstance> {
-  const app = fastify({ logger: process.env.NODE_ENV !== "test" });
+  const app = fastify({
+    logger: process.env.NODE_ENV !== "test",
+    bodyLimit: opts.bodyLimit,
+  });
+
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser(
+    "application/json",
+    { parseAs: "string" },
+    app.getDefaultJsonParser("error", "error"),
+  );
+
   const dbPath = opts.dbPath ?? loadConfig().dbPath;
-  const { db } = createDb(dbPath);
+  const { db, sqlite } = createDb(dbPath);
   app.decorate("db", db);
+  app.addHook("onClose", async () => {
+    sqlite.close();
+  });
   await seed(db);
 
   app.setNotFoundHandler((_request, reply) => {
@@ -44,15 +59,40 @@ export async function buildApp(
       return;
     }
 
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      (error as { statusCode?: number }).statusCode === 400
-    ) {
-      void reply
-        .code(400)
-        .send({ code: "VALIDATION", message: "The request body is not valid JSON" });
-      return;
+    if (typeof error === "object" && error !== null) {
+      const statusCode = (error as { statusCode?: number }).statusCode;
+      const code = (error as { code?: string }).code;
+
+      if (
+        statusCode === 400 &&
+        typeof code === "string" &&
+        code.startsWith("FST_ERR_CTP")
+      ) {
+        void reply
+          .code(400)
+          .send({
+            code: "VALIDATION",
+            message: "The request body is not valid JSON",
+          });
+        return;
+      }
+
+      if (statusCode === 413) {
+        void reply
+          .code(400)
+          .send({
+            code: "VALIDATION",
+            message: "The request body is too large",
+          });
+        return;
+      }
+
+      if (statusCode === 415) {
+        void reply
+          .code(400)
+          .send({ code: "VALIDATION", message: "Use application/json" });
+        return;
+      }
     }
 
     app.log.error({ method: request.method, url: request.url, error });

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../server.js";
 import { barbers, closures } from "../db/schema.js";
 import { newId } from "../db/ids.js";
@@ -10,17 +11,33 @@ import type { Closure, ClosureInput } from "@barberbot/shared";
 
 describe("closures routes", () => {
   let dbPath: string;
+  const apps: FastifyInstance[] = [];
 
   beforeEach(() => {
     dbPath = path.join(tmpdir(), `barberbot-closures-test-${Date.now()}.db`);
   });
 
-  afterEach(() => {
-    fs.rmSync(dbPath, { force: true });
+  afterEach(async () => {
+    for (const app of apps) {
+      await app.close();
+    }
+    apps.length = 0;
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(dbPath + suffix, { force: true });
+    }
   });
 
-  async function login(email: string, password: string): Promise<string> {
+  async function makeApp(): Promise<FastifyInstance> {
     const app = await buildApp({ dbPath });
+    apps.push(app);
+    return app;
+  }
+
+  async function login(
+    app: FastifyInstance,
+    email: string,
+    password: string,
+  ): Promise<string> {
     const res = await app.inject({
       method: "POST",
       url: "/api/auth/login",
@@ -31,8 +48,8 @@ describe("closures routes", () => {
   }
 
   it("POST /api/closures creates a whole-shop closure without a barberId key", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const payload: ClosureInput = {
       fromDate: "2026-12-24",
@@ -63,8 +80,8 @@ describe("closures routes", () => {
   });
 
   it("POST /api/closures creates a per-barber closure with barberId set", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const barberId = newId("barber");
     await app.db.insert(barbers).values({ id: barberId, name: "Test Barber" });
@@ -98,8 +115,8 @@ describe("closures routes", () => {
   });
 
   it("POST /api/closures rejects an unknown barberId with 400 VALIDATION", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "POST",
@@ -119,8 +136,8 @@ describe("closures routes", () => {
   });
 
   it("POST /api/closures validates toDate >= fromDate with a toDate fieldError", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "POST",
@@ -139,8 +156,8 @@ describe("closures routes", () => {
   });
 
   it("POST /api/closures rejects staff with 403 FORBIDDEN", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
 
     const res = await app.inject({
       method: "POST",
@@ -157,8 +174,8 @@ describe("closures routes", () => {
   });
 
   it("GET /api/closures lists closures sorted by fromDate", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("staff@barberbot.demo", "staff123");
+    const app = await makeApp();
+    const token = await login(app, "staff@barberbot.demo", "staff123");
 
     await app.db.insert(closures).values({
       id: newId("cls"),
@@ -186,8 +203,8 @@ describe("closures routes", () => {
   });
 
   it("DELETE /api/closures/:id removes a closure", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const closureId = newId("cls");
     await app.db.insert(closures).values({
@@ -210,8 +227,8 @@ describe("closures routes", () => {
   });
 
   it("DELETE /api/closures/:id returns 404 for a missing closure", async () => {
-    const app = await buildApp({ dbPath });
-    const token = await login("admin@barberbot.demo", "admin123");
+    const app = await makeApp();
+    const token = await login(app, "admin@barberbot.demo", "admin123");
 
     const res = await app.inject({
       method: "DELETE",

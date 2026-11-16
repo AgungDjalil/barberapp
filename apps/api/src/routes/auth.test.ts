@@ -3,22 +3,36 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../server.js";
 import { sessions, users } from "../db/schema.js";
 
 describe("auth routes", () => {
   let dbPath: string;
+  const apps: FastifyInstance[] = [];
 
   beforeEach(() => {
     dbPath = path.join(tmpdir(), `barberbot-auth-test-${Date.now()}.db`);
   });
 
-  afterEach(() => {
-    fs.rmSync(dbPath, { force: true });
+  afterEach(async () => {
+    for (const app of apps) {
+      await app.close();
+    }
+    apps.length = 0;
+    for (const suffix of ["", "-wal", "-shm"]) {
+      fs.rmSync(dbPath + suffix, { force: true });
+    }
   });
 
-  it("POST /api/auth/login returns a token and user without passwordHash", async () => {
+  async function makeApp(): Promise<FastifyInstance> {
     const app = await buildApp({ dbPath });
+    apps.push(app);
+    return app;
+  }
+
+  it("POST /api/auth/login returns a token and user without passwordHash", async () => {
+    const app = await makeApp();
 
     const res = await app.inject({
       method: "POST",
@@ -39,7 +53,7 @@ describe("auth routes", () => {
   });
 
   it("POST /api/auth/login rejects wrong password with 401", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const res = await app.inject({
       method: "POST",
@@ -52,7 +66,7 @@ describe("auth routes", () => {
   });
 
   it("POST /api/auth/login rejects invalid JSON with 400 and contract body", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const res = await app.inject({
       method: "POST",
@@ -69,7 +83,7 @@ describe("auth routes", () => {
   });
 
   it("POST /api/auth/login rejects malformed body with 400 and fieldErrors", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const res = await app.inject({
       method: "POST",
@@ -86,7 +100,7 @@ describe("auth routes", () => {
   });
 
   it("GET /api/auth/me requires authentication", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const noToken = await app.inject({
       method: "GET",
@@ -112,7 +126,7 @@ describe("auth routes", () => {
   });
 
   it("POST /api/auth/logout revokes the token", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const login = await app.inject({
       method: "POST",
@@ -137,7 +151,7 @@ describe("auth routes", () => {
   });
 
   it("rejects expired tokens", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const user = app.db
       .select()
@@ -164,7 +178,7 @@ describe("auth routes", () => {
   });
 
   it("POST /api/auth/logout without token returns 401", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const res = await app.inject({
       method: "POST",
@@ -174,7 +188,7 @@ describe("auth routes", () => {
   });
 
   it("email comparison is case-insensitive", async () => {
-    const app = await buildApp({ dbPath });
+    const app = await makeApp();
 
     const res = await app.inject({
       method: "POST",
