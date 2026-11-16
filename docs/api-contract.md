@@ -1,6 +1,6 @@
 # BarberBot API contract
 
-The dashboard talks to this API through one typed client (`apps/web/src/api/client.ts`). The request and response types live in `packages/shared` (`domain.ts`, `api.ts`, `schemas.ts`). The mock API (MSW) implements this document in the browser, and `apps/api` (Fastify + Drizzle + SQLite) implements the auth and catalog sections on the server since Phase 5; the remaining sections (bookings, conversations, stats, simulator) follow in later phases.
+The dashboard talks to this API through one typed client (`apps/web/src/api/client.ts`). The request and response types live in `packages/shared` (`domain.ts`, `api.ts`, `schemas.ts`). The mock API (MSW) implements this document in the browser, and `apps/api` (Fastify + Drizzle + SQLite) implements the auth and catalog sections on the server since Phase 5; the remaining sections (customers, bookings and availability, conversations/realtime, stats and simulator) follow in later phases.
 
 ## Conventions
 
@@ -54,7 +54,7 @@ Every error response has this body:
 | GET | `/barbers` | | `Barber[]` | any | |
 | POST | `/barbers` | `BarberInput` | `Barber` (201) | admin | `hours` is 7 `DayHours` entries, Monday to Sunday |
 | PATCH | `/barbers/:id` | `Partial<BarberInput>` | `Barber` | admin | |
-| DELETE | `/barbers/:id` | | 204 | admin | 409 `CONFLICT` if the barber has upcoming pending or confirmed bookings. Past bookings keep their barberId. |
+| DELETE | `/barbers/:id` | | 204 | admin | 409 `CONFLICT` if the barber has current or upcoming pending or confirmed bookings. Past bookings keep their barberId. |
 | GET | `/faq` | | `FaqEntry[]` | any | |
 | POST | `/faq` | `FaqInput` | `FaqEntry` (201) | any | `keywords` is what the bot matches against |
 | PATCH | `/faq/:id` | `Partial<FaqInput>` | `FaqEntry` | any | |
