@@ -2,7 +2,7 @@
 
 Admin dashboard for **BarberBot**, a WhatsApp AI booking agent for a fictional barbershop in Jakarta. Staff use it to watch the bot's conversations, take over when a customer needs a human, manage bookings, and keep the shop's services, barbers, FAQ and opening hours up to date.
 
-This is a portfolio project. The backend doesn't exist yet: the dashboard runs against a mock API in the browser ([Mock Service Worker](https://mswjs.io)), so it works as a static demo. A NestJS backend will implement the same contract later ([`docs/api-contract.md`](docs/api-contract.md)).
+This is a portfolio project. The dashboard runs against a mock API in the browser ([Mock Service Worker](https://mswjs.io)), so it works as a static demo. A Fastify backend (`apps/api`, Drizzle + SQLite) already implements the auth + catalog endpoints of the same contract ([`docs/api-contract.md`](docs/api-contract.md)); the bookings, conversations and stats endpoints come in later phases. The dashboard still uses the mock API until the integration phase.
 
 ## Screenshots
 
@@ -49,15 +49,18 @@ Other scripts, run from the repository root:
 
 | Command | What it does |
 |---|---|
+| `npm run dev:api` | Starts the API at http://localhost:3000 (`apps/api`) |
 | `npm run lint` | ESLint (typescript-eslint strict) |
 | `npm run typecheck` | `tsc` for both packages |
 | `npm test` | Vitest: booking rules, formatting, mock API, agent script, calendar layout, booking calendar, booking form, reply box |
 | `npm run build` | Production build into `apps/web/dist`, mocks enabled |
 | `npm run preview` | Serves the production build at http://localhost:4173 |
 
+The dashboard still talks to the mock API in the browser (`VITE_USE_MOCKS`) — it does not call `apps/api` yet; wiring it up comes in a later phase.
+
 ## Stack
 
-- npm workspaces: `apps/web` (the dashboard) and `packages/shared` (API types and Zod schemas).
+- npm workspaces: `apps/web` (the dashboard), `apps/api` (Fastify, Drizzle, SQLite backend) and `packages/shared` (API types and Zod schemas).
 - React 19, TypeScript (strict, no `any`), Vite, React Router.
 - TanStack Query for server state. React Hook Form with Zod for forms.
 - Tailwind CSS with shadcn/ui components. One accent colour (teal `#0F766E`), one type scale and one spacing scale, defined as tokens in `apps/web/src/index.css`.
@@ -67,6 +70,7 @@ Other scripts, run from the repository root:
 
 ```
 packages/shared/src/      domain types, request/response types, Zod schemas
+apps/api/src/             Fastify backend implementing docs/api-contract.md
 apps/web/src/
   api/client.ts           the only code that calls fetch; every page uses it
   api/realtime.ts         subscribeToConversation(id, onEvent)

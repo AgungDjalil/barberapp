@@ -1,6 +1,6 @@
 # BarberBot API contract
 
-The dashboard talks to this API through one typed client (`apps/web/src/api/client.ts`). The request and response types live in `packages/shared` (`domain.ts`, `api.ts`, `schemas.ts`). The mock API (MSW) and the future NestJS backend both implement this document.
+The dashboard talks to this API through one typed client (`apps/web/src/api/client.ts`). The request and response types live in `packages/shared` (`domain.ts`, `api.ts`, `schemas.ts`). The mock API (MSW) implements this document in the browser, and `apps/api` (Fastify + Drizzle + SQLite) implements the auth and catalog sections on the server since Phase 5; the remaining sections (bookings, conversations, stats, simulator) follow in later phases.
 
 ## Conventions
 
