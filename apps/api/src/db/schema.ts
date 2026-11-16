@@ -87,9 +87,7 @@ export const bookings = sqliteTable("bookings", {
   serviceId: text("service_id")
     .notNull()
     .references(() => services.id, { onDelete: "restrict" }),
-  barberId: text("barber_id")
-    .notNull()
-    .references(() => barbers.id, { onDelete: "restrict" }),
+  barberId: text("barber_id").notNull(),
   startAt: text("start_at").notNull(),
   endAt: text("end_at").notNull(),
   status: text("status").notNull(),

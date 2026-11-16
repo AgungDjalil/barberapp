@@ -419,6 +419,14 @@ describe("barbers routes", () => {
       .where(eq(barbers.id, barberId))
       .get();
     expect(remaining).toBeUndefined();
+
+    const bookingRows = app.db
+      .select()
+      .from(bookings)
+      .where(eq(bookings.barberId, barberId))
+      .all();
+    expect(bookingRows).toHaveLength(1);
+    expect(bookingRows[0]?.status).toBe("completed");
   });
 
   it("DELETE /api/barbers/:id removes a barber with no bookings", async () => {

@@ -8,6 +8,13 @@
       "when": 1794750255393,
       "tag": "0000_dazzling_toad_men",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794795596509,
+      "tag": "0001_shiny_tyrannus",
+      "breakpoints": true
     }
   ]
 }

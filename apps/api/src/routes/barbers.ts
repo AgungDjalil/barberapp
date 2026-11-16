@@ -231,10 +231,7 @@ export default async function barbersRoutes(
         );
       }
 
-      app.db.transaction((tx) => {
-        tx.delete(bookings).where(eq(bookings.barberId, id)).run();
-        tx.delete(barbers).where(eq(barbers.id, id)).run();
-      });
+      await app.db.delete(barbers).where(eq(barbers.id, id));
 
       void reply.code(204);
     },

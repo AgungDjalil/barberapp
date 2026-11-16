@@ -54,7 +54,7 @@ Every error response has this body:
 | GET | `/barbers` | | `Barber[]` | any | |
 | POST | `/barbers` | `BarberInput` | `Barber` (201) | admin | `hours` is 7 `DayHours` entries, Monday to Sunday |
 | PATCH | `/barbers/:id` | `Partial<BarberInput>` | `Barber` | admin | |
-| DELETE | `/barbers/:id` | | 204 | admin | 409 `CONFLICT` if the barber has upcoming pending or confirmed bookings |
+| DELETE | `/barbers/:id` | | 204 | admin | 409 `CONFLICT` if the barber has upcoming pending or confirmed bookings. Past bookings keep their barberId. |
 | GET | `/faq` | | `FaqEntry[]` | any | |
 | POST | `/faq` | `FaqInput` | `FaqEntry` (201) | any | `keywords` is what the bot matches against |
 | PATCH | `/faq/:id` | `Partial<FaqInput>` | `FaqEntry` | any | |
