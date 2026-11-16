@@ -9,6 +9,7 @@ import { seed } from "./db/seed.js";
 import authRoutes from "./routes/auth.js";
 import servicesRoutes from "./routes/services.js";
 import barbersRoutes from "./routes/barbers.js";
+import faqRoutes from "./routes/faq.js";
 import "./types.js";
 
 export interface BuildAppOptions {
@@ -60,6 +61,7 @@ export async function buildApp(
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(servicesRoutes, { prefix: "/api/services" });
   await app.register(barbersRoutes, { prefix: "/api/barbers" });
+  await app.register(faqRoutes, { prefix: "/api/faq" });
 
   return app;
 }
