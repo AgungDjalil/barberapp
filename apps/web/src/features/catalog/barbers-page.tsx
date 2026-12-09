@@ -129,7 +129,7 @@ export function BarbersPage() {
 
       <ListQueryView
         query={query}
-        loadingLabel="Loading barbers"
+        loadingLabel="Loading barbers" loadingLayout="grid"
         empty={{
           title: "No barbers yet",
           description: "Add a barber so customers can book.",
@@ -137,9 +137,9 @@ export function BarbersPage() {
         }}
       >
         {(barbers) => (
-          <ul className="divide-y rounded-lg border bg-surface">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {barbers.map((barber) => (
-              <li key={barber.id} className="flex items-center justify-between gap-4 px-4 py-3">
+              <li key={barber.id} className="flex items-start justify-between gap-4 rounded-lg border bg-surface p-4">
                 <div className="min-w-0">
                   <p className="font-medium">{barber.name}</p>
                   <p className="text-sm text-muted-foreground">{summarizeHours(barber.hours)}</p>

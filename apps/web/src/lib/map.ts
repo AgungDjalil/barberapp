@@ -22,13 +22,13 @@ async function loadLeaflet(): Promise<Leaflet> {
   return import("leaflet");
 }
 
-/** OSM tile map centered on the shop. */
+/** Satellite (Esri World Imagery) tile map centered on the shop. */
 export async function createRouteMap(el: HTMLElement): Promise<RouteMap> {
   const L = await loadLeaflet();
   const map = L.map(el, { scrollWheelZoom: false }).setView([SHOP_GEO.lat, SHOP_GEO.lng], 13);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
   }).addTo(map);
 
   const markers: LeafletNS.Marker[] = [];
@@ -42,7 +42,7 @@ export async function createRouteMap(el: HTMLElement): Promise<RouteMap> {
       }),
     addPolyline: (points) =>
       guard(() => {
-        L.polyline(points.map((p) => [p.lat, p.lng] as [number, number]), { color: "#0F766E", weight: 3 })
+        L.polyline(points.map((p) => [p.lat, p.lng] as [number, number]), { color: "#FDE047", weight: 4 })
           .addTo(map)
           .bringToBack();
       }),
@@ -56,7 +56,7 @@ export async function createRouteMap(el: HTMLElement): Promise<RouteMap> {
                 [prev.lat, prev.lng],
                 [point.lat, point.lng],
               ] as [number, number][],
-              { color: "#0F766E", weight: 3, dashArray: "6 6" },
+              { color: "#FDE047", weight: 3, dashArray: "6 6" },
             )
               .addTo(map)
               .bringToBack();

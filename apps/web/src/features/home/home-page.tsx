@@ -5,17 +5,33 @@ import { api } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState } from "@/components/states";
+import { BookingStatusBadge } from "@/components/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useBookings } from "@/features/bookings/queries";
+import { useBookingRefs } from "@/features/bookings/use-booking-refs";
 import { useCurrentUser } from "@/features/auth/use-auth";
-import { formatDate, formatDateTime, formatPercent, formatTime } from "@/lib/format";
-import { shopToday, toShopParts } from "@/lib/time";
+import { formatDate, formatDateTime, formatPercent, formatTime, formatTimeRange } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { addDays, shopToday, startOfShopWeek, toShopParts } from "@/lib/time";
 
-function StatTile({ label, value, detail, href }: { label: string; value: string; detail: string; href?: string }) {
+function StatTile({
+  label,
+  value,
+  detail,
+  href,
+  className,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  href?: string;
+  className?: string;
+}) {
   const body = (
     <>
-      <p className="text-sm font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
+      <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
+      <p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{detail}</p>
     </>
   );
   return href ? (
@@ -23,7 +39,7 @@ function StatTile({ label, value, detail, href }: { label: string; value: string
       {body}
     </Link>
   ) : (
-    <div className="rounded-lg border bg-surface p-6">{body}</div>
+    <div className={cn("min-w-0 rounded-lg border bg-surface p-4 sm:p-5", className)}>{body}</div>
   );
 }
 
@@ -33,6 +49,101 @@ function waitingSince(iso: string | null): string {
   if (minutes < 60) return `Waiting ${minutes} min`;
   const sameDay = toShopParts(iso).date === shopToday();
   return sameDay ? `Waiting since ${formatTime(iso)}` : `Waiting since ${formatDateTime(iso)}`;
+}
+
+const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function WeekChart() {
+  const today = shopToday();
+  const monday = startOfShopWeek(today);
+  const bookings = useBookings({ from: monday, to: addDays(monday, 6) });
+  const counts = Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(monday, i);
+    return (bookings.data ?? []).filter((b) => b.status !== "cancelled" && toShopParts(b.startAt).date === day).length;
+  });
+  const max = Math.max(1, ...counts);
+
+  return (
+    <section aria-labelledby="week-heading" className="min-w-0">
+      <h2 id="week-heading" className="mb-3 text-xl font-semibold">
+        Bookings this week
+      </h2>
+      <div className="rounded-lg border bg-surface p-4">
+        {bookings.isPending ? (
+          <Skeleton className="h-40 w-full" />
+        ) : bookings.isError ? (
+          <ErrorState error={bookings.error} onRetry={() => void bookings.refetch()} />
+        ) : (
+          <ol className="grid h-40 grid-cols-7 items-end gap-2 sm:gap-4" aria-label="Bookings per day, Monday to Sunday">
+            {counts.map((n, i) => {
+              const isToday = addDays(monday, i) === today;
+              return (
+                <li key={DAY_LABELS[i]} className="flex h-full min-w-0 flex-col items-center justify-end gap-1">
+                  <span className="text-xs font-medium tabular-nums">{n}</span>
+                  <div
+                    className={cn("w-full max-w-12 rounded-t-md", isToday ? "bg-primary" : "bg-primary/35")}
+                    style={{ height: `${Math.max(4, (n / max) * 100)}%` }}
+                    aria-hidden
+                  />
+                  <span className={cn("text-xs", isToday ? "font-semibold" : "text-muted-foreground")}>{DAY_LABELS[i]}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function TodaySchedule() {
+  const today = shopToday();
+  const bookings = useBookings({ from: today, to: today });
+  const refs = useBookingRefs();
+
+  return (
+    <section aria-labelledby="today-heading" className="min-w-0">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 id="today-heading" className="text-xl font-semibold">
+          Today&apos;s schedule
+        </h2>
+        <Link to="/bookings?range=today" className="text-sm font-medium text-primary hover:underline">
+          Open calendar
+        </Link>
+      </div>
+      {bookings.isPending ? (
+        <div className="flex flex-col gap-2" role="status">
+          <span className="sr-only">Loading today&apos;s bookings…</span>
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </div>
+      ) : bookings.isError ? (
+        <ErrorState error={bookings.error} onRetry={() => void bookings.refetch()} />
+      ) : bookings.data.length === 0 ? (
+        <EmptyState title="No bookings today" description="New bookings from the bot show up here." />
+      ) : (
+        <ul className="divide-y rounded-lg border bg-surface">
+          {[...bookings.data]
+            .sort((a, b) => a.startAt.localeCompare(b.startAt))
+            .map((b) => (
+              <li key={b.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="w-24 shrink-0 text-sm font-medium tabular-nums sm:w-28">
+                  {formatTimeRange(b.startAt, b.endAt)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{refs.customer(b.customerId)?.name ?? "Customer"}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {refs.service(b.serviceId)?.name ?? "Service"} · {refs.barber(b.barberId)?.name ?? "Barber"}
+                  </p>
+                </div>
+                <BookingStatusBadge status={b.status} />
+              </li>
+            ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 export function HomePage() {
@@ -47,9 +158,9 @@ export function HomePage() {
         <ErrorState error={stats.error} onRetry={() => void stats.refetch()} />
       ) : (
         <div className="flex flex-col gap-8">
-          <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-3">
+          <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {stats.isPending ? (
-              Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-32 w-full" />)
+              Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-24 w-full sm:h-28" />)
             ) : (
               <>
                 <StatTile
@@ -65,6 +176,7 @@ export function HomePage() {
                   href="/bookings?range=this-week"
                 />
                 <StatTile
+                  className="col-span-2 lg:col-span-1"
                   label="Handoff rate"
                   value={formatPercent(stats.data.handoffRate)}
                   detail="Chats in the last 7 days that needed staff"
@@ -73,7 +185,9 @@ export function HomePage() {
             )}
           </section>
 
-          <section aria-labelledby="waiting-heading">
+          <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
+          <TodaySchedule />
+          <section aria-labelledby="waiting-heading" className="min-w-0">
             <div className="mb-3 flex items-baseline justify-between gap-4">
               <h2 id="waiting-heading" className="text-xl font-semibold">
                 Waiting for a human
@@ -113,6 +227,8 @@ export function HomePage() {
               </ul>
             )}
           </section>
+          </div>
+          <WeekChart />
         </div>
       )}
     </>

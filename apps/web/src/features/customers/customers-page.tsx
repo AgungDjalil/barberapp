@@ -1,9 +1,12 @@
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { PageHeader } from "@/components/page-header";
 import { ListQueryView } from "@/components/query-view";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { downloadCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
 import { useCustomers } from "./queries";
 
@@ -13,7 +16,24 @@ export function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="Customers" description="Everyone who has messaged the shop on WhatsApp." />
+      <PageHeader
+        title="Customers"
+        description="Everyone who has messaged the shop on WhatsApp."
+        actions={
+          <Button
+            variant="outline"
+            disabled={!query.data?.length}
+            onClick={() =>
+              downloadCsv("customers.csv", [
+                ["Name", "Phone", "Member since"],
+                ...(query.data ?? []).map((c) => [c.name, c.phone, c.createdAt.slice(0, 10)]),
+              ])
+            }
+          >
+            <Download aria-hidden /> Export CSV
+          </Button>
+        }
+      />
 
       <div className="mb-4 max-w-sm">
         <Input
@@ -37,7 +57,7 @@ export function CustomersPage() {
                 <TableRow>
                   <TableHead className="pl-4">Name</TableHead>
                   <TableHead>Phone</TableHead>
-                  <TableHead>Member since</TableHead>
+                  <TableHead className="hidden md:table-cell">Member since</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -49,7 +69,7 @@ export function CustomersPage() {
                       </Link>
                     </TableCell>
                     <TableCell className="tabular-nums">{customer.phone || "—"}</TableCell>
-                    <TableCell>{formatDate(customer.createdAt)}</TableCell>
+                    <TableCell className="hidden md:table-cell">{formatDate(customer.createdAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

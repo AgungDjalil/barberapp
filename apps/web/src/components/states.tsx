@@ -14,12 +14,26 @@ export function FullPageLoader({ label }: { label: string }) {
   );
 }
 
-export function LoadingState({ label = "Loading", rows = 4 }: { label?: string; rows?: number }) {
+export function LoadingState({
+  label = "Loading",
+  rows = 4,
+  layout = "list",
+}: {
+  label?: string;
+  rows?: number;
+  /** "grid" matches the card grids on Services, Barbers and FAQ. */
+  layout?: "list" | "grid";
+}) {
+  const grid = layout === "grid";
   return (
-    <div role="status" aria-live="polite" className="flex flex-col gap-2">
+    <div
+      role="status"
+      aria-live="polite"
+      className={grid ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "flex flex-col gap-2"}
+    >
       <span className="sr-only">{label}…</span>
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-12 w-full" />
+        <Skeleton key={i} className={grid ? "h-32 w-full" : "h-12 w-full"} />
       ))}
     </div>
   );

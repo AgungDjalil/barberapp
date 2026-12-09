@@ -120,7 +120,7 @@ export function ClosuresSection({ canEdit }: { canEdit: boolean }) {
   const [deleting, setDeleting] = useState<Closure | null>(null);
 
   return (
-    <section className="mt-10 max-w-2xl">
+    <section className="min-w-0 xl:mt-0">
       <div className="mb-3 flex items-end justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">Special closures</h2>

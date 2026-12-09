@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@custom-variant dark (&:is(.dark *));
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
@@ -85,6 +86,40 @@
 
   --chat-bg: #efeae2;
   --radius: 0.5rem;
+}
+
+.dark {
+  --background: #0e1316;
+  --surface: #161d21;
+  --foreground: #e8edf0;
+  --card: #161d21;
+  --card-foreground: #e8edf0;
+  --popover: #1b2327;
+  --popover-foreground: #e8edf0;
+  --muted: #1f282d;
+  --muted-foreground: #9aa7b1;
+  --border: #2a343a;
+  --input: #3a464d;
+
+  --primary: #2fa398;
+  --primary-foreground: #04201d;
+  --primary-soft: #11332f;
+  --ring: #2fa398;
+
+  --secondary: #1f282d;
+  --secondary-foreground: #e8edf0;
+  --accent: #11332f;
+  --accent-foreground: #8fe0d6;
+
+  --destructive: #f2776c;
+  --destructive-foreground: #1a0705;
+  --danger-soft: #3a1714;
+  --success: #6fd096;
+  --success-soft: #12301f;
+  --warning: #f2b45c;
+  --warning-soft: #3a2810;
+
+  --chat-bg: #1a2024;
 }
 
 @layer base {

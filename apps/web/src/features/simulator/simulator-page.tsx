@@ -157,12 +157,24 @@ export function SimulatorPage() {
           </form>
         </div>
 
-        <aside className="flex flex-col gap-4 text-sm">
+        <aside className="grid content-start gap-4 text-sm xl:grid-cols-2">
           <section className="rounded-lg border bg-surface p-4">
             <h2 className="text-base font-semibold">Things to try</h2>
-            <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
+            <p className="mt-1 text-muted-foreground">Click one to send it as the customer.</p>
+            <ul className="mt-3 flex flex-wrap gap-2">
               {EXAMPLES.map((e) => (
-                <li key={e}>“{e}”</li>
+                <li key={e}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-auto whitespace-normal py-1.5 text-left font-normal"
+                    disabled={session.isPending || session.isError || send.isPending}
+                    onClick={() => send.mutate(e)}
+                  >
+                    “{e}”
+                  </Button>
+                </li>
               ))}
             </ul>
           </section>

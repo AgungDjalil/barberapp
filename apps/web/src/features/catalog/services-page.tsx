@@ -176,7 +176,7 @@ export function ServicesPage() {
 
       <ListQueryView
         query={query}
-        loadingLabel="Loading services"
+        loadingLabel="Loading services" loadingLayout="grid"
         empty={{
           title: "No services yet",
           description: "Add the first service so customers can book it.",
@@ -184,31 +184,25 @@ export function ServicesPage() {
         }}
       >
         {(services) => (
-          <ul className="divide-y rounded-lg border bg-surface">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {services.map((service) => (
-              <li
-                key={service.id}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[1fr_7rem_8rem_auto]"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-medium">{service.name}</span>
-                  {!service.active ? <Badge variant="secondary">Off</Badge> : null}
+              <li key={service.id} className="flex flex-col gap-3 rounded-lg border bg-surface p-4">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{service.name}</span>
+                    {!service.active ? <Badge variant="secondary">Off</Badge> : null}
+                  </div>
+                  <span className="shrink-0 text-sm font-medium tabular-nums">{formatIdr(service.priceIdr)}</span>
                 </div>
-                <span className="order-3 text-sm text-muted-foreground sm:order-none">
-                  {formatDuration(service.durationMinutes)}
-                </span>
-                <span className="order-4 text-sm tabular-nums sm:order-none sm:text-right">
-                  {formatIdr(service.priceIdr)}
-                </span>
-                <div className="row-span-2 flex items-center justify-end gap-1 sm:row-span-1">
-                  {canEdit ? (
-                    <>
-                      <Switch
-                        checked={service.active}
-                        onCheckedChange={(active) => toggleActive(service, active)}
-                        aria-label={`${service.name}: offered to customers`}
-                        className="mr-2"
-                      />
+                <p className="text-sm text-muted-foreground">{formatDuration(service.durationMinutes)}</p>
+                {canEdit ? (
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
+                    <Switch
+                      checked={service.active}
+                      onCheckedChange={(active) => toggleActive(service, active)}
+                      aria-label={`${service.name}: offered to customers`}
+                    />
+                    <div className="flex gap-1">
                       <Button variant="ghost" size="icon" aria-label={`Edit ${service.name}`} onClick={() => setEditing(service)}>
                         <Pencil />
                       </Button>
@@ -220,9 +214,9 @@ export function ServicesPage() {
                       >
                         <Trash2 />
                       </Button>
-                    </>
-                  ) : null}
-                </div>
+                    </div>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

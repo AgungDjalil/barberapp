@@ -30,30 +30,40 @@ export function RoutesPage() {
     [query.data, pickedId],
   );
 
+  // The map host only exists once every query has loaded, so rebuild when that flips.
+  const loaded = !(barbers.isPending || services.isPending || customers.isPending || query.isPending);
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<RouteMap | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
+  // Creation is async, so chain each build behind the previous one: Leaflet
+  // refuses to init a container that a not-yet-destroyed map still owns.
+  const pending = useRef<Promise<void>>(Promise.resolve());
+
   // New date or barber: rebuild the map around the day's visits.
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || visits.length === 0) return;
+    if (!host || !loaded || visits.length === 0) return;
     let alive = true;
     setMapReady(false);
-    void createRouteMap(host).then((map) => {
-      if (!alive) {
-        map.destroy();
-        return;
-      }
-      mapRef.current = map;
-      setMapReady(true);
-    });
+    pending.current = pending.current
+      .then(async () => {
+        if (!alive) return;
+        const map = await createRouteMap(host);
+        if (!alive) {
+          map.destroy();
+          return;
+        }
+        mapRef.current = map;
+        setMapReady(true);
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
       mapRef.current?.destroy();
       mapRef.current = null;
     };
-  }, [visits]);
+  }, [visits, loaded]);
 
   // Pin markers once the map exists; draw the route when there are two or more stops.
   useEffect(() => {
@@ -140,7 +150,7 @@ export function RoutesPage() {
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_minmax(0,20rem)]">
-          <div ref={hostRef} aria-label="Home visit map" className="h-[26rem] overflow-hidden rounded-lg border" />
+          <div ref={hostRef} aria-label="Home visit map" className="h-[26rem] overflow-hidden rounded-lg border lg:h-[calc(100dvh-14rem)] lg:min-h-[26rem]" />
           <ul className="flex flex-col gap-2" aria-label="Visiting order">
             {visits.map((b) => {
               const customer = customers.data?.find((c) => c.id === b.customerId)?.name ?? "Unknown customer";

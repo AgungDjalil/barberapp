@@ -130,7 +130,7 @@ export function FaqPage() {
 
       <ListQueryView
         query={query}
-        loadingLabel="Loading FAQ"
+        loadingLabel="Loading FAQ" loadingLayout="grid"
         empty={{
           title: "No FAQ entries yet",
           description: "Without entries the bot hands every question to your team.",
@@ -138,7 +138,7 @@ export function FaqPage() {
         }}
       >
         {(entries) => (
-          <ul className="flex flex-col gap-3">
+          <ul className="grid items-start gap-3 xl:grid-cols-2 2xl:grid-cols-3">
             {entries.map((entry) => (
               <li key={entry.id} className="rounded-lg border bg-surface p-4">
                 <div className="flex items-start justify-between gap-4">

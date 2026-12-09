@@ -1,6 +1,6 @@
 import type { RevenueStats } from "@barberbot/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { barbersApi, servicesApi } from "@/features/catalog/queries";
+import { downloadCsv } from "@/lib/csv";
 import { formatIdr, formatPercent } from "@/lib/format";
 import { addDays, endOfShopMonth, shopToday, startOfShopMonth, startOfShopWeek } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -28,9 +29,9 @@ function shift(mode: Mode, anchor: string, direction: 1 | -1): string {
   return direction === 1 ? addDays(to, 1) : addDays(from, -1);
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader className="pb-0">
         <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
       </CardHeader>
@@ -86,6 +87,18 @@ export function ReportsPage() {
   });
   const stats: RevenueStats | undefined = query.data;
 
+  const exportCsv = () => {
+    if (!stats) return;
+    const barberName = (id: string) => barbers.data?.find((b) => b.id === id)?.name ?? id;
+    const serviceName = (id: string) => services.data?.find((x) => x.id === id)?.name ?? id;
+    downloadCsv(`revenue-${range.from}_${range.to}.csv`, [
+      ["Group", "Name", "Completed bookings", "Revenue (IDR)"],
+      ...stats.byBarber.map((x) => ["Barber", barberName(x.id), x.count, x.revenueIdr]),
+      ...stats.byService.map((x) => ["Service", serviceName(x.id), x.count, x.revenueIdr]),
+      ["Total", "", stats.bookingsCompleted, stats.totalRevenueIdr],
+    ]);
+  };
+
   return (
     <>
       <PageHeader title="Reports" description="Revenue for a week or month, from completed bookings." />
@@ -114,6 +127,9 @@ export function ReportsPage() {
             <ChevronRight />
           </Button>
         </div>
+        <Button variant="outline" className="sm:ml-auto" disabled={!stats} onClick={exportCsv}>
+          <Download aria-hidden /> Export CSV
+        </Button>
       </div>
 
       {query.isPending ? (
@@ -127,11 +143,12 @@ export function ReportsPage() {
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard label="Total revenue" value={formatIdr(stats.totalRevenueIdr)} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+            <StatCard className="col-span-2 sm:col-span-1" label="Total revenue" value={formatIdr(stats.totalRevenueIdr)} />
             <StatCard label="Completed bookings" value={String(stats.bookingsCompleted)} />
             <StatCard label="Cancel rate" value={formatPercent(stats.cancelRate)} />
           </div>
+          <div className="grid items-start gap-4 xl:grid-cols-2">
           <RevenueBars
             title="Revenue by barber"
             slices={stats.byBarber}
@@ -142,6 +159,7 @@ export function ReportsPage() {
             slices={stats.byService}
             nameOf={(id) => services.data?.find((s) => s.id === id)?.name ?? id}
           />
+          </div>
         </div>
       )}
     </>

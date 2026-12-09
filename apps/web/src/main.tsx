@@ -5,8 +5,11 @@ import { RouterProvider } from "react-router";
 import { USE_MOCKS } from "@/api/config";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/features/auth/auth-context";
+import { applyTheme, getTheme } from "@/lib/theme";
 import { router } from "@/router";
 import "./index.css";
+
+applyTheme(getTheme());
 
 const queryClient = new QueryClient({
   defaultOptions: {

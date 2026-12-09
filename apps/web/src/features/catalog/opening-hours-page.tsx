@@ -35,7 +35,7 @@ function OpeningHoursForm({ initial, canEdit }: { initial: WeeklyHours; canEdit:
   });
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex max-w-2xl flex-col gap-4">
+    <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex flex-col gap-4">
       <Controller
         control={form.control}
         name="days"
@@ -70,14 +70,18 @@ export function OpeningHoursPage() {
         description="Bookings must fall inside these hours. Times are in Asia/Jakarta (WIB). Changes don't move existing bookings."
       />
       {!canEdit ? <ReadOnlyNote>Only admins can change opening hours.</ReadOnlyNote> : null}
-      {query.isPending ? (
-        <LoadingState label="Loading opening hours" rows={7} />
-      ) : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : (
-        <OpeningHoursForm initial={query.data} canEdit={canEdit} />
-      )}
-      <ClosuresSection canEdit={canEdit} />
+      <div className="grid items-start gap-10 xl:grid-cols-2">
+        <div className="min-w-0">
+          {query.isPending ? (
+            <LoadingState label="Loading opening hours" rows={7} />
+          ) : query.isError ? (
+            <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+          ) : (
+            <OpeningHoursForm initial={query.data} canEdit={canEdit} />
+          )}
+        </div>
+        <ClosuresSection canEdit={canEdit} />
+      </div>
     </>
   );
 }
